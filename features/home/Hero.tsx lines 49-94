@@ -1,0 +1,58 @@
+      <div className="relative mx-auto flex h-full max-w-page flex-col items-center justify-end px-4 pb-14 text-center sm:px-6 sm:pb-16">
+        {/* The name of the archive — the loudest thing on the page, and it
+            knows it. Rises like a title card. */}
+        <p
+          className="quote-line font-serif font-semibold uppercase leading-none tracking-hair text-paper/95 text-[clamp(2.4rem,7.5vw,6rem)]"
+          style={{ animationDelay: "120ms" }}
+        >
+          NOT THERE YET<span className="text-ochre-bright">.</span>
+        </p>
+
+        <blockquote cite="The Secret Life of Walter Mitty" className="mt-8">
+          {QUOTE_LINES.map((line, i) => (
+            <span
+              key={line}
+              aria-hidden={i > 0}
+              className="quote-line display mx-auto block max-w-3xl text-paper italic leading-[1.22] text-[clamp(1.25rem,3vw,2.3rem)]"
+              style={{ animationDelay: `${520 + i * 360}ms` }}
+            >
+              {line}
+            </span>
+          ))}
+          <footer
+            className="quote-line mt-6 text-meta uppercase tracking-meta text-paper/55"
+            style={{ animationDelay: "1660ms" }}
+          >
+            — Walter Mitty · That is the purpose of life
+  <span className="sr-only">
+            To see the world, things dangerous to come to, to see behind walls,
+            draw closer, to find each other, and to feel. That is the purpose of
+            life.
+          </span>
+        </blockquote>
+
+        <Reveal delay={300}>
+          <div className="mt-10 flex flex-wrap items-center justify-center gap-x-8 gap-y-3 border-t border-paper/15 pt-6">
+            <p className="text-meta uppercase tracking-meta text-paper/70">
+              {places} PLACES · {trips} JOURNEYS · STILL GOING
+            </p>
+            <Link
+              href={linkHref}
+              className="border-b border-ochre-bright/70 pb-0.5 text-meta uppercase tracking-meta text-ochre-bright transition-all duration-500 hover:border-paper hover:text-paper hover:tracking-widest"
+            >
+              {linkLabel} →
+            </Link>
+          </div>
+        </Reveal>
+
+        {/* the page invites you onward — a slow pulse, not an arrow */}
+        <div
+          className="quote-line pointer-events-none mt-10 hidden sm:block"
+          style={{ animationDelay: "2200ms" }}
+          aria-hidden
+        >
+          <span className="block h-9 w-px animate-hint-drop bg-gradient-to-b from-paper/50 to-transparent mx-auto" />
+        </Thread ... (truncated)
+```
+
+truncated at ~6000 chars — retry in chunks

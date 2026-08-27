@@ -1,0 +1,268 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model User {
+  id           String        @id @default(uuid())
+  email        String        @unique
+  name         String?
+  created_at   DateTime      @default(now())
+  destinations Destination[]
+  learnings    Learning[]
+  media        Media[]
+  media_events MediaEvent[]
+  memories     Memory[]
+  people       Person[]
+  postcards    Postcard[]
+  trips        Trip[]
+  why_versions WhyTravel[]
+}
+
+model Location {
+  id           String        @id @default(uuid())
+  name         String
+  country      String
+  country_code String        @default("")
+  region       String?
+  latitude     Float
+  longitude    Float
+  place_type   PlaceType     @default(CITY)
+  created_at   DateTime      @default(now())
+  destinations Destination[]
+  postcards    Postcard[]
+  trips        Trip[]
+
+  @@index([name])
+}
+
+model Trip {
+  id             String        @id @default(uuid())
+  user_id        String
+  title          String
+  slug           String        @unique
+  location_id    String
+  country        String
+  region         String?
+  start_date     DateTime
+  end_date       DateTime?
+  date_precision DatePrecision @default(EXACT)
+  description    String?
+  cover_media_id String?       @unique
+  status         TripStatus    @default(DRAFT)
+  published_at   DateTime?
+  created_at     DateTime      @default(now())
+  updated_at     DateTime      @updatedAt
+  learnings      Learning[]
+  media          Media[]
+  memories       Memory[]
+  postcards      Postcard[]
+  cover_media    Media?        @relation("TripCover", fields: [cover_media_id], references: [id])
+  location       Location      @relation(fields: [location_id], references: [id])
+  user           User          @relation(fields: [user_id], references: [id])
+  moods          TripMood[]
+  people         TripPerson[]
+
+  @@index([user_id])
+  @@index([status])
+  @@index([location_id])
+}
+
+model Destination {
+  id          String            @id @default(uuid())
+  user_id     String
+  location_id String
+  status      DestinationStatus @default(DREAMING)
+  reason      String?
+  cover_image String?
+  created_at  DateTime          @default(now())
+  updated_at  DateTime          @updatedAt
+  location    Location          @relation(fields: [location_id], references: [id])
+  user        User              @relation(fields: [user_id], references: [id])
+
+  @@index([status])
+  @@index([location_id])
+}
+
+model Person {
+  id         String       @id @default(uuid())
+  user_id    String
+  name       String
+  slug       String       @unique
+  photo_url  String?
+  notes      String?
+  created_at DateTime     @default(now())
+  user       User         @relation(fields: [user_id], references: [id])
+  trips      TripPerson[]
+
+  @@index([user_id])
+}
+
+model TripPerson {
+  trip_id   String
+  person_id String
+  person    Person @relation(fields: [person_id], references: [id])
+  trip      Trip   @relation(fields: [trip_id], references: [id], onDelete: Cascade)
+
+  @@id([trip_id, person_id])
+}
+
+model Media {
+  id           String     @id @default(uuid())
+  user_id      String
+  trip_id      String?
+  storage_path String     @unique
+  public_url   String
+  thumb_url    String?
+  media_type   String
+  mime_type    String
+  file_size    Int
+  width        Int?
+  height       Int?
+  duration_sec Int?
+  taken_at     DateTime?
+  alt_text     String?
+  caption      String?
+  is_cover     Boolean    @default(false)
+  is_favourite Boolean    @default(false)
+  is_alive     Boolean    @default(false)
+  created_at   DateTime   @default(now())
+  trip         Trip?      @relation(fields: [trip_id], references: [id])
+  user         User       @relation(fields: [user_id], references: [id])
+  memories     Memory[]
+  postcards    Postcard[]
+  coveredTrip  Trip?      @relation("TripCover")
+
+  @@index([user_id])
+  @@index([trip_id])
+  @@index([is_alive])
+  @@index([is_favourite])
+}
+
+model Mood {
+  id    String     @id @default(uuid())
+  name  String     @unique
+  slug  String     @unique
+  trips TripMood[]
+}
+
+model TripMood {
+  trip_id String
+  mood_id String
+  mood    Mood   @relation(fields: [mood_id], references: [id])
+  trip    Trip   @relation(fields: [trip_id], references: [id], onDelete: Cascade)
+
+  @@id([trip_id, mood_id])
+}
+
+model Memory {
+  id         String   @id @default(uuid())
+  user_id    String
+  trip_id    String?
+  media_id   String?
+  content    String?
+  created_at DateTime @default(now())
+  media      Media?   @relation(fields: [media_id], references: [id])
+  trip       Trip?    @relation(fields: [trip_id], references: [id])
+  user       User     @relation(fields: [user_id], references: [id])
+
+  @@index([user_id])
+  @@index([trip_id])
+}
+
+model Learning {
+  id         String           @id @default(uuid())
+  user_id    String
+  category   LearningCategory @default(OTHER)
+  content    String
+  trip_id    String?
+  created_at DateTime         @default(now())
+  trip       Trip?            @relation(fields: [trip_id], references: [id])
+  user       User             @relation(fields: [user_id], references: [id])
+
+  @@index([user_id])
+  @@index([category])
+}
+
+model Postcard {
+  id          String    @id @default(uuid())
+  user_id     String
+  trip_id     String?
+  location_id String?
+  media_id    String?
+  message     String
+  date        DateTime  @default(now())
+  created_at  DateTime  @default(now())
+  location    Location? @relation(fields: [location_id], references: [id])
+  media       Media?    @relation(fields: [media_id], references: [id])
+  trip        Trip?     @relation(fields: [trip_id], references: [id])
+  user        User      @relation(fields: [user_id], references: [id])
+
+  @@index([user_id])
+}
+
+model WhyTravel {
+  id         String   @id @default(uuid())
+  user_id    String
+  content    String
+  version    Int
+  is_current Boolean  @default(false)
+  created_at DateTime @default(now())
+  user       User     @relation(fields: [user_id], references: [id])
+
+  @@index([user_id])
+  @@index([is_current])
+}
+
+model MediaEvent {
+  id         String   @id @default(uuid())
+  user_id    String
+  media_id   String
+  event      String
+  created_at DateTime @default(now())
+  user       User     @relation(fields: [user_id], references: [id])
+
+  @@index([user_id])
+  @@index([media_id])
+}
+
+enum TripStatus {
+  DRAFT
+  PUBLISHED
+}
+
+enum DatePrecision {
+  EXACT
+  MONTH
+}
+
+enum PlaceType {
+  CITY
+  TOWN
+  REGION
+  NATURAL
+  COAST
+  ISLAND
+  COUNTRY
+}
+
+enum DestinationStatus {
+  DREAMING
+  SOMEDAY
+  PLANNING
+  BOOKED
+  BEEN
+}
+
+enum LearningCategory {
+  ABOUT_MYSELF
+  ABOUT_PEOPLE
+  ABOUT_PLACES
+  ABOUT_TRAVEL
+  OTHER
+}
