@@ -113,7 +113,7 @@ async function rawBeenChapters() {
     trips: trips.filter((t) => t.location_id === d.location_id),
     firstVisit: trips.filter((t) => t.location_id === d.location_id)[0]?.start_date ?? null,
     lastVisit: [...trips.filter((t) => t.location_id === d.location_id)]
-      .sort((a, b) => b.start_date.getTime() - a.start_date.getTime())[0]?.start_date ?? null,
+      .sort((a, b) => new Date(b.start_date).getTime() - new Date(a.start_date).getTime())[0]?.start_date ?? null,
   }));
 }
 export const getBeenChapters = unstable_cache(rawBeenChapters, ["been-chapters"], {

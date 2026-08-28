@@ -10,6 +10,7 @@
   --ink: #252522;
   --forest: #17221d;
   --forest-deep: #101813;
+  --earth: #0e1410;
   --ochre: #b56e3a;
   --ochre-bright: #c07a43;
   --moss: #66705a;
@@ -21,8 +22,10 @@ html {
 }
 
 body {
-  background-color: var(--paper);
-  color: var(--ink);
+  /* The canvas under every photograph is deep earth — no white page anywhere
+     on the public site. Admin surfaces paint their own paper on top. */
+  background-color: var(--earth);
+  color: var(--paper);
   font-family: var(--font-sans), system-ui, sans-serif;
   font-size: 1rem;
   line-height: 1.75;

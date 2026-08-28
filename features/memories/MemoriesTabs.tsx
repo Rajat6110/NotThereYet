@@ -19,7 +19,7 @@ export function MemoriesTabs({ current }: { current: MemoriesView }) {
   return (
     <nav
       aria-label="Sections of the memory archive"
-      className="flex flex-wrap gap-x-10 gap-y-3 border-b border-paper-line pb-4"
+      className="flex flex-wrap gap-x-10 gap-y-3 border-b border-paper/15 pb-4"
     >
       {TABS.map((tab) => (
         <Link
@@ -35,7 +35,7 @@ export function MemoriesTabs({ current }: { current: MemoriesView }) {
           aria-current={current === tab.key ? "page" : undefined}
           className={cx(
             "text-meta uppercase tracking-meta transition-colors",
-            current === tab.key ? "text-ochre" : "text-ink/55 hover:text-ochre"
+            current === tab.key ? "text-ochre" : "text-paper/60 hover:text-ochre-bright"
           )}
         >
           {tab.label}

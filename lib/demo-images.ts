@@ -31,8 +31,31 @@ export const DEMO_IMAGES = {
   eveningWalk: u("1533587851505-d119e13fa0d7"),
   trainRide: u("1483347756197-71ef80e95f73"),
 } as const;
-
 export type DemoImageKey = keyof typeof DEMO_IMAGES;
+
+/**
+ * The nature backdrop set — the site's wallpaper. Every public surface sits on
+ * one of these photographs instead of a flat colour. Same rule as above:
+ * only IDs already verified live against images.unsplash.com.
+ */
+export const NATURE = {
+  valleyMist: u("1493246507139-91e8fad9978e"), // quiet green valley, soft light
+  ridgeLight: u("1469474968028-56623f02e42e"), // sunlit mountain ridge
+  nightPeaks: u("1519681393784-d120267933ba"), // snow peaks under a night sky
+  openTrail: u("1506905925346-21bda4d32df4"), // trail through high country
+  thinFog: u("1526392060635-9d6019884377"), // fog rolling over hills
+  lastLight: u("1500530855697-b586d89ba3ee"), // last light over the hills
+  roadAhead: u("1500534314209-a25ddb2bd429"), // open road into mountains
+  highlandRoad: u("1464822759023-fed622ff2c3b"), // highland road
+  loneSummit: u("1508672019048-805c876b67e2"), // lone summit, pale sky
+  waterfall: u("1476514525535-07fb3b4ae5f1"), // waterfall, mossy rock
+  blackSand: u("1504151932400-72d4384f04b3"), // black sand coastline
+  openSky: u("1467269204594-9661b134dd2b"), // wide sky over open land
+  eveningWalk: u("1533587851505-d119e13fa0d7"), // evening walk, warm horizon
+  trainWindow: u("1483347756197-71ef80e95f73"), // landscape from a train window
+} as const;
+
+export type NatureImageKey = keyof typeof NATURE;
 
 /**
  * The front door of the archive — a full-height mountain frame under a night

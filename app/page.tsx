@@ -3,6 +3,8 @@ import { getHome, getPeople, getWhy } from "@/lib/queries";
 import { HERO_IMAGE } from "@/lib/demo-images";
 import { Hero, HeroLatestCard, type HeroLatest } from "@/features/home/Hero";
 import { Reveal } from "@/components/ui/Reveal";
+import { NatureSection } from "@/components/ui/NatureSection";
+import { NATURE } from "@/lib/demo-images";
 import { ArrivalAndWhy } from "@/features/home/ArrivalAndWhy";
 import { RecentTrips } from "@/features/home/RecentTrips";
 import { UnexplainedMoment } from "@/features/home/UnexplainedMoment";
@@ -32,8 +34,10 @@ export default async function HomePage() {
     ? {
         title: latest.title,
         slug: latest.slug,
-        start: latest.start_date.toISOString(),
-        end: latest.end_date ? latest.end_date.toISOString() : null,
+        // Cached rows are JSON-serialized: dates arrive as ISO strings,
+        // which is exactly what dateRange() expects.
+        start: latest.start_date as unknown as string,
+        end: (latest.end_date as unknown as string) ?? null,
         image: latest.cover_media?.public_url ?? null,
       }
     : null;
@@ -68,10 +72,11 @@ export default async function HomePage() {
       />
       {latestCard && <HeroLatestCard latest={latestCard} />}
 
-      <div className="relative bg-paper paper-grain">
-        {/* The owner's favourite quote — now an editorial pull-quote in its
-            own right, centered, straight under the hero. */}
-        <section className="mx-auto max-w-page px-4 pb-4 pt-16 text-center sm:px-6" aria-label="A favourite quote">
+      <div className="relative">
+        {/* The owner's favourite quote — sitting on its own landscape now, never
+            on a flat colour. */}
+        <NatureSection src={NATURE.valleyMist} alt="A quiet valley under soft light">
+        <section className="mx-auto max-w-page px-4 pb-8 pt-24 text-center sm:px-6" aria-label="A favourite quote">
           <Reveal>
             <blockquote cite="The Secret Life of Walter Mitty">
               {[
@@ -81,15 +86,15 @@ export default async function HomePage() {
               ].map((line) => (
                 <span
                   key={line}
-                  className="display mx-auto block max-w-3xl italic leading-[1.3] text-forest/90 text-[clamp(1.15rem,2.4vw,1.8rem)]"
+                  className="display mx-auto block max-w-3xl italic leading-[1.3] text-paper/90 text-[clamp(1.15rem,2.4vw,1.8rem)]"
                 >
                   {line}
                 </span>
               ))}
-              <span className="display mx-auto mt-1 block max-w-3xl italic leading-[1.3] text-ochre text-[clamp(1.15rem,2.4vw,1.8rem)]">
+              <span className="display mx-auto mt-1 block max-w-3xl italic leading-[1.3] text-ochre-bright text-[clamp(1.15rem,2.4vw,1.8rem)]">
                 That is the purpose of life.
               </span>
-              <footer className="mt-5 text-meta-sm uppercase tracking-meta text-moss">
+              <footer className="mt-5 text-meta-sm uppercase tracking-meta text-forest-mist">
                 — THE SECRET LIFE OF WALTER MITTY
               </footer>
             </blockquote>
@@ -99,6 +104,7 @@ export default async function HomePage() {
             />
           </Reveal>
         </section>
+        </NatureSection>
 
         <ArrivalAndWhy
           memory={momentItems[0]?.content ?? null}

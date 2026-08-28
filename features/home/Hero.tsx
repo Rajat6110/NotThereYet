@@ -113,10 +113,10 @@ export function HeroLatestCard({
   return (
     <Link
       href={`/trips/${latest.slug}`}
-      className="group relative z-20 mx-auto -mt-12 flex w-[calc(100%-2.5rem)] max-w-md items-center gap-4 border border-paper-line bg-paper p-4 shadow-deep transition-all duration-700 ease-drift hover:-translate-y-1 sm:-mt-14 sm:ml-auto sm:mr-8 sm:w-96"
+      className="group relative z-20 mx-auto -mt-12 flex w-[calc(100%-2.5rem)] max-w-md items-center gap-4 border border-paper/15 bg-[#0e1410]/85 p-4 shadow-deep backdrop-blur-md transition-all duration-700 ease-drift hover:-translate-y-1 sm:-mt-14 sm:ml-auto sm:mr-8 sm:w-96"
     >
       {latest.image && (
-        <span className="relative block h-16 w-16 shrink-0 overflow-hidden bg-paper-c sm:h-20 sm:w-20">
+        <span className="relative block h-16 w-16 shrink-0 overflow-hidden bg-forest-deep/60 sm:h-20 sm:w-20">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={latest.image}
@@ -127,11 +127,11 @@ export function HeroLatestCard({
         </span>
       )}
       <span className="min-w-0">
-        <span className="eyebrow block text-ochre">LATEST JOURNEY</span>
-        <span className="mt-1 block truncate font-serif text-xl text-forest transition-colors group-hover:text-ochre sm:text-2xl">
+        <span className="eyebrow block text-ochre-bright">LATEST JOURNEY</span>
+        <span className="mt-1 block truncate font-serif text-xl text-paper transition-colors group-hover:text-ochre-bright sm:text-2xl">
           {latest.title}
         </span>
-        <span className="mt-0.5 block text-meta-sm uppercase text-ink/50">
+        <span className="mt-0.5 block text-meta-sm uppercase text-paper/60">
           {dateRange(latest.start, latest.end)} · OPEN THE CHAPTER →
         </span>
       </span>

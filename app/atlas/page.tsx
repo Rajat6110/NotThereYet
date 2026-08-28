@@ -3,6 +3,8 @@ import Link from "next/link";
 import { getDestinations } from "@/lib/queries";
 import { PlaceMap } from "@/components/atlas/PlaceMap";
 import { Reveal } from "@/components/ui/Reveal";
+import { NaturePage } from "@/components/ui/NaturePage";
+import { NATURE } from "@/lib/demo-images";
 
 export const metadata: Metadata = { title: "The Atlas" };
 
@@ -22,22 +24,22 @@ export default async function AtlasPage() {
   }));
 
   return (
-    <div className="bg-paper paper-grain">
+    <NaturePage src={NATURE.nightPeaks} alt="Snow-covered mountains under a night sky">
       <header className="mx-auto max-w-page px-4 pt-16 pb-10 sm:px-6">
         <Reveal>
-          <p className="eyebrow text-moss">A PERSONAL ATLAS</p>
-          <h1 className="display mt-4 text-display text-forest">
-            The map of what has been<span className="text-ochre">,</span>
+          <p className="eyebrow text-forest-mist">A PERSONAL ATLAS</p>
+          <h1 className="display mt-4 text-display text-paper">
+            The map of what has been<span className="text-ochre-bright">,</span>
             <br className="hidden sm:block" /> and what is still open.
           </h1>
-          <p className="mt-6 max-w-measure font-serif text-lead italic text-ink/75">
+          <p className="mt-6 max-w-measure font-serif text-lead italic text-paper/80">
             Solid places are chapters — already visited, already kept. The outlined
             ones are still out there, waiting.
           </p>
         </Reveal>
       </header>
 
-      <section className="bg-forest-deep pb-16 pt-4">
+      <section className="bg-[#0e1410]/55 py-10 backdrop-blur-sm">
         <div className="mx-auto max-w-page px-4 sm:px-6">
           <PlaceMap places={places} />
           <div className="mt-8 flex flex-wrap items-center gap-x-10 gap-y-3 text-meta-sm uppercase text-forest-mist">
@@ -54,29 +56,29 @@ export default async function AtlasPage() {
       </section>
 
       <section className="mx-auto max-w-page px-4 py-20 sm:px-6">
-        <div className="grid gap-px overflow-hidden bg-paper-line md:grid-cols-2">
+        <div className="grid gap-px overflow-hidden bg-paper/15 md:grid-cols-2">
           <Reveal>
-            <Link href="/atlas/been" className="group block bg-paper-b p-10 transition-colors hover:bg-paper-c">
-              <p className="eyebrow text-moss">BEEN</p>
-              <h2 className="display mt-3 text-chapter text-forest group-hover:text-ochre">Places that happened</h2>
-              <p className="mt-4 max-w-sm text-ink/70">
+            <Link href="/atlas/been" className="group block bg-[#0e1410]/80 p-10 backdrop-blur-sm transition-colors hover:bg-[#0e1410]/95">
+              <p className="eyebrow text-forest-mist">BEEN</p>
+              <h2 className="display mt-3 text-chapter text-paper group-hover:text-ochre-bright">Places that happened</h2>
+              <p className="mt-4 max-w-sm text-paper/75">
                 Each one a chapter: the first visit, the most recent one, and the trips that belong to it.
               </p>
-              <p className="mt-6 text-meta-sm uppercase text-moss">OPEN THE CHAPTERS →</p>
+              <p className="mt-6 text-meta-sm uppercase text-forest-mist">OPEN THE CHAPTERS →</p>
             </Link>
           </Reveal>
           <Reveal delay={100}>
-            <Link href="/atlas/next" className="group block bg-paper-b p-10 transition-colors hover:bg-paper-c">
-              <p className="eyebrow text-moss">NEXT</p>
-              <h2 className="display mt-3 text-chapter text-forest group-hover:text-ochre">Places still waiting</h2>
-              <p className="mt-4 max-w-sm text-ink/70">
+            <Link href="/atlas/next" className="group block bg-[#0e1410]/80 p-10 backdrop-blur-sm transition-colors hover:bg-[#0e1410]/95">
+              <p className="eyebrow text-forest-mist">NEXT</p>
+              <h2 className="display mt-3 text-chapter text-paper group-hover:text-ochre-bright">Places still waiting</h2>
+              <p className="mt-4 max-w-sm text-paper/75">
                 Not a bucket list — a set of directions the owner keeps coming back to.
               </p>
-              <p className="mt-6 text-meta-sm uppercase text-moss">OPEN THE LIST →</p>
+              <p className="mt-6 text-meta-sm uppercase text-forest-mist">OPEN THE LIST →</p>
             </Link>
           </Reveal>
         </div>
       </section>
-    </div>
+    </NaturePage>
   );
 }

@@ -20,11 +20,11 @@ export function Header() {
   const [open, setOpen] = useState(false);
 
   return (
-    <header className="sticky top-0 z-40 border-b border-paper-line bg-paper/90 backdrop-blur-sm">
+    <header className="sticky top-0 z-40 border-b border-paper/10 bg-[#0e1410]/80 backdrop-blur-md">
       <div className="mx-auto flex max-w-page items-center justify-between px-4 py-4 sm:px-6">
         <Link
           href="/"
-          className="font-serif text-xl font-semibold tracking-hair text-forest transition-colors duration-300 hover:text-ochre sm:text-2xl"
+          className="font-serif text-xl font-semibold tracking-hair text-paper transition-colors duration-300 hover:text-ochre sm:text-2xl"
           aria-label="NOT THERE YET. — home"
         >
           NOT THERE YET<span className="text-ochre">.</span>
@@ -38,7 +38,7 @@ export function Header() {
               aria-current={pathname.startsWith(item.href) ? "page" : undefined}
               className={cx(
                 "draw-line px-2.5 text-meta-sm uppercase tracking-meta transition-colors duration-300 hover:text-ochre",
-                pathname.startsWith(item.href) ? "text-ochre" : "text-ink/70"
+                pathname.startsWith(item.href) ? "text-ochre" : "text-paper/70"
               )}
             >
               {item.label}
@@ -49,7 +49,7 @@ export function Header() {
         <button
           type="button"
           onClick={() => setOpen((v) => !v)}
-          className="flex h-10 w-10 items-center justify-center text-meta-sm uppercase text-ink/70 hover:text-ochre md:hidden"
+          className="flex h-10 w-10 items-center justify-center text-meta-sm uppercase text-paper/70 hover:text-ochre md:hidden"
           aria-expanded={open}
           aria-label={open ? "Close index" : "Open index"}
         >
@@ -58,7 +58,7 @@ export function Header() {
       </div>
 
       {open && (
-        <nav aria-label="Index" className="border-t border-paper-line bg-paper md:hidden">
+        <nav aria-label="Index" className="border-t border-paper/10 bg-[#0e1410]/95 backdrop-blur-md md:hidden">
           <ul className="mx-auto max-w-page space-y-1 px-4 py-4 sm:px-6">
             {NAV.map((item) => (
               <li key={item.href}>
@@ -66,7 +66,7 @@ export function Header() {
                   href={item.href}
                   onClick={() => setOpen(false)}
                   className={cx(
-                    "block py-2 font-serif text-2xl text-ink/85 transition-colors hover:text-ochre",
+                    "block py-2 font-serif text-2xl text-paper/85 transition-colors hover:text-ochre",
                     pathname.startsWith(item.href) && "text-ochre"
                   )}
                 >
@@ -78,7 +78,7 @@ export function Header() {
               <Link
                 href="/about"
                 onClick={() => setOpen(false)}
-                className="block py-2 text-meta uppercase text-ink/50"
+                className="block py-2 text-meta uppercase text-paper/60"
               >
                 About this archive
               </Link>

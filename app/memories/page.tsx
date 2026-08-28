@@ -5,6 +5,8 @@ import { getPublicTrips, getAliveItems, getLearnings } from "@/lib/queries";
 import { MemoriesTabs, type MemoriesView } from "@/features/memories/MemoriesTabs";
 import { AliveSlideshow, type AliveSlide } from "@/features/memories/AliveSlideshow";
 import { Reveal } from "@/components/ui/Reveal";
+import { NaturePage } from "@/components/ui/NaturePage";
+import { NATURE } from "@/lib/demo-images";
 import { dateRange } from "@/lib/dates";
 import { LEARNING_CATEGORY_LABEL } from "@/types";
 import type { LearningCategory } from "@prisma/client";
@@ -31,11 +33,11 @@ export default async function MemoriesPage({
   const [trips, alive, learnings] = await Promise.all([getPublicTrips(), getAliveItems(), getLearnings()]);
 
   return (
-    <div className="bg-paper paper-grain">
+    <NaturePage src={NATURE.waterfall} alt="A waterfall over mossy rock">
       <header className="mx-auto max-w-page px-4 pt-16 pb-10 sm:px-6">
         <Reveal>
-          <p className="eyebrow text-moss">MEMORIES</p>
-          <h1 className="display mt-4 text-display text-forest">What the archive keeps</h1>
+          <p className="eyebrow text-forest-mist">MEMORIES</p>
+          <h1 className="display mt-4 text-display text-paper">What the archive keeps</h1>
         </Reveal>
         <div className="mt-10">
           <MemoriesTabs current={view} />
@@ -44,14 +46,14 @@ export default async function MemoriesPage({
 
       {view === "travel" && (
         <section className="mx-auto max-w-page px-4 pb-28 sm:px-6" aria-label="The journeys">
-          <ul className="mt-10 divide-y divide-paper-line">
+          <ul className="mt-10 divide-y divide-paper/15">
             {trips.map((trip) => (
               <Reveal key={trip.id} as="li">
                 <Link
                   href={`/trips/${trip.slug}`}
                   className="group grid items-center gap-6 py-8 md:grid-cols-[12rem_1fr_auto] md:gap-10"
                 >
-                  <div className="relative aspect-[16/10] overflow-hidden bg-paper-c">
+                  <div className="relative aspect-[16/10] overflow-hidden bg-forest-deep/60 shadow-deep">
                     {trip.cover_media ? (
                       <Image
                         src={trip.cover_media.public_url}
@@ -62,29 +64,29 @@ export default async function MemoriesPage({
                         loading="lazy"
                       />
                     ) : (
-                      <div className="flex h-full items-center justify-center bg-forest-deep">
+                      <div className="flex h-full items-center justify-center bg-[#0e1410]/85">
                         <span className="text-meta-sm uppercase text-forest-mist">NO PICTURE YET</span>
                       </div>
                     )}
                   </div>
                   <div>
-                    <h2 className="font-serif text-3xl text-forest transition-colors group-hover:text-ochre">
+                    <h2 className="font-serif text-3xl text-paper transition-colors group-hover:text-ochre-bright">
                       {trip.title}
                     </h2>
-                    <p className="mt-1 text-meta uppercase text-ink/50">
+                    <p className="mt-1 text-meta uppercase text-paper/60">
                       {trip.location.name} · {trip.country}
                     </p>
                   </div>
                   <div className="text-right">
-                    <p className="text-meta-sm uppercase text-moss">{dateRange(trip.start_date, trip.end_date)}</p>
-                    <p className="mt-1 text-meta-sm uppercase text-ink/45">{trip._count.media} PHOTOS</p>
+                    <p className="text-meta-sm uppercase text-forest-mist">{dateRange(trip.start_date, trip.end_date)}</p>
+                    <p className="mt-1 text-meta-sm uppercase text-paper/55">{trip._count.media} PHOTOS</p>
                   </div>
                 </Link>
               </Reveal>
             ))}
           </ul>
           {trips.length === 0 && (
-            <p className="mt-16 text-meta uppercase text-ink/50">No journeys written down yet.</p>
+            <p className="mt-16 text-meta uppercase text-paper/60">No journeys written down yet.</p>
           )}
         </section>
       )}
@@ -101,13 +103,13 @@ export default async function MemoriesPage({
             }))}
           />
           <div className="mx-auto max-w-page px-4 pt-14 sm:px-6">
-          <p className="max-w-measure font-serif italic text-ink/70">
+          <p className="max-w-measure font-serif italic text-paper/75">
             Moments that felt like more than a moment. Mostly wordless, mostly still attached to their trip.
           </p>
           <div className="mt-10 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {alive.aliveMedia.map((m) => (
               <Reveal key={m.id} as="figure" className="group">
-                <div className="relative aspect-[4/5] overflow-hidden bg-paper-c">
+                <div className="relative aspect-[4/5] overflow-hidden bg-forest-deep/60 shadow-deep">
                   <Image
                     src={m.public_url}
                     alt={m.caption ?? ""}
@@ -119,11 +121,11 @@ export default async function MemoriesPage({
                 </div>
                 {(m.caption || m.trip) && (
                   <figcaption className="mt-3 flex items-baseline justify-between gap-4">
-                    <span className="font-serif italic text-ink/75">{m.caption ?? "—"}</span>
+                    <span className="font-serif italic text-paper/80">{m.caption ?? "—"}</span>
                     {m.trip && (
                       <Link
                         href={`/trips/${m.trip.slug}`}
-                        className="shrink-0 text-meta-sm uppercase text-moss hover:text-ochre"
+                        className="shrink-0 text-meta-sm uppercase text-forest-mist hover:text-ochre-bright"
                       >
                         {m.trip.title}
                       </Link>
@@ -136,17 +138,17 @@ export default async function MemoriesPage({
           <div className="mt-16 space-y-6">
             {alive.memories.map((mem) => (
               <Reveal key={mem.id}>
-                <blockquote className="max-w-measure border-l-2 border-ochre/40 pl-6 font-serif text-2xl italic leading-snug text-forest">
+                <blockquote className="max-w-measure border-l-2 border-ochre/60 pl-6 font-serif text-2xl italic leading-snug text-paper">
                   “{mem.content}”
                   {mem.trip && (
-                    <span className="mt-2 block text-meta-sm uppercase not-italic text-moss">— {mem.trip.title}</span>
+                    <span className="mt-2 block text-meta-sm uppercase not-italic text-forest-mist">— {mem.trip.title}</span>
                   )}
                 </blockquote>
               </Reveal>
             ))}
           </div>
           {alive.aliveMedia.length === 0 && alive.memories.length === 0 && (
-            <p className="mt-16 pb-4 text-meta uppercase text-ink/50">No moments marked alive yet.</p>
+            <p className="mt-16 pb-4 text-meta uppercase text-paper/60">No moments marked alive yet.</p>
           )}
           </div>
         </section>
@@ -154,20 +156,20 @@ export default async function MemoriesPage({
 
       {view === "learnings" && (
         <section className="mx-auto max-w-page px-4 pb-28 sm:px-6" aria-label="What was learned">
-          <p className="mt-10 max-w-measure font-serif italic text-ink/70">
+          <p className="mt-10 max-w-measure font-serif italic text-paper/75">
             Not travel advice — just things the owner has actually learned. One sentence is a complete entry.
           </p>
           <div className="mt-12 grid gap-12 md:grid-cols-2">
             {CATEGORY_ORDER.filter((c) => learnings.some((l) => l.category === c)).map((category) => (
               <div key={category}>
-                <h2 className="eyebrow text-ochre">{LEARNING_CATEGORY_LABEL[category]}</h2>
+                <h2 className="eyebrow text-ochre-bright">{LEARNING_CATEGORY_LABEL[category]}</h2>
                 <ul className="mt-5 space-y-5">
                   {learnings
                     .filter((l) => l.category === category)
                     .map((l) => (
                       <li key={l.id} className="max-w-md">
-                        <p className="font-serif text-xl italic leading-snug text-forest">{l.content}</p>
-                        {l.trip_id && <p className="mt-1 text-meta-sm uppercase text-ink/45">— FROM A JOURNEY</p>}
+                        <p className="font-serif text-xl italic leading-snug text-paper">{l.content}</p>
+                        {l.trip_id && <p className="mt-1 text-meta-sm uppercase text-paper/55">— FROM A JOURNEY</p>}
                       </li>
                     ))}
                 </ul>
@@ -175,10 +177,10 @@ export default async function MemoriesPage({
             ))}
           </div>
           {learnings.length === 0 && (
-            <p className="mt-16 text-meta uppercase text-ink/50">Nothing learned worth keeping yet.</p>
+            <p className="mt-16 text-meta uppercase text-paper/60">Nothing learned worth keeping yet.</p>
           )}
         </section>
       )}
-    </div>
+    </NaturePage>
   );
 }
