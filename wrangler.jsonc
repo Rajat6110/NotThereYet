@@ -1,7 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "main": ".open-next/worker.js",
-  "name": "not-there-yet",
+  "name": "notthereyet",
   "compatibility_date": "2026-08-28",
   "compatibility_flags": [
     "global_fetch_strictly_public"
