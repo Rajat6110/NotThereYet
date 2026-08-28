@@ -6,9 +6,10 @@ import { MediaManager } from "@/features/admin/MediaManager";
 import { TripStatusControls } from "@/features/admin/TripStatusControls";
 import { MediaUploader } from "@/components/admin/MediaUploader";
 
-export default async function AdminTripPage({ params }: { params: { id: string } }) {
+export default async function AdminTripPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
   const trip = await prisma.trip.findUnique({
-    where: { id: params.id },
+    where: { id },
     include: {
       location: true,
       media: { orderBy: { created_at: "asc" } },

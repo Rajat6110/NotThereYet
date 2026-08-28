@@ -26,10 +26,11 @@ const CATEGORY_ORDER: LearningCategory[] = [
 export default async function MemoriesPage({
   searchParams,
 }: {
-  searchParams: { view?: string };
+  searchParams: Promise<{ view?: string }>;
 }) {
+  const sp = await searchParams;
   const view: MemoriesView =
-    searchParams.view === "alive" || searchParams.view === "learnings" ? searchParams.view : "travel";
+    sp.view === "alive" || sp.view === "learnings" ? sp.view : "travel";
   const [trips, alive, learnings] = await Promise.all([getPublicTrips(), getAliveItems(), getLearnings()]);
 
   return (

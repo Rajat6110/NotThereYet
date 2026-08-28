@@ -3,8 +3,10 @@ import { cookies } from "next/headers";
 import { env } from "@/lib/env";
 
 /** Server-component / Route-handler Supabase client that carries cookies. */
-export function createClient() {
-  const cookieStore = cookies();
+export async function createClient() {
+  // Next 15: cookies() is async — always awaited here so callers get a
+  // ready-to-use client.
+  const cookieStore = await cookies();
   return createServerClient(env.supabaseUrl, env.supabaseAnonKey, {
     cookies: {
       getAll() {

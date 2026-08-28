@@ -11,8 +11,9 @@ export const metadata: Metadata = { title: "A person alongside" };
 
 export const dynamic = "force-dynamic";
 
-export default async function PersonPage({ params }: { params: { slug: string } }) {
-  const person = await getPersonBySlug(params.slug);
+export default async function PersonPage({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  const person = await getPersonBySlug(slug);
   if (!person) notFound();
 
   type SharedJourney = {

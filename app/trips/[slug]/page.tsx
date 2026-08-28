@@ -13,8 +13,9 @@ export const metadata: Metadata = { title: "Journey" };
 
 export const dynamic = "force-dynamic";
 
-export default async function TripPage({ params }: { params: { slug: string } }) {
-  const trip = await getTripBySlug(params.slug);
+export default async function TripPage({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  const trip = await getTripBySlug(slug);
   if (!trip) notFound();
 
   const cover = trip.cover_media ?? trip.media[0] ?? null;

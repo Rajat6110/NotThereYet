@@ -16,7 +16,7 @@ export async function signIn(
     return { error: "Enter both an email and a password." };
   }
 
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data, error } = await supabase.auth.signInWithPassword({ email, password });
   if (error || !data.user) {
     return { error: "That email and password didn't match. Try again." };
@@ -33,7 +33,7 @@ export async function signIn(
 }
 
 export async function signOut() {
-  const supabase = createClient();
+  const supabase = await createClient();
   await supabase.auth.signOut();
   redirect("/admin/login");
 }
