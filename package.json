@@ -23,6 +23,7 @@
     "@opennextjs/cloudflare": "^1.20.4",
     "@prisma/adapter-pg": "^5.19.1",
     "@prisma/client": "^5.19.1",
+    "@prisma/extension-accelerate": "^3.0.1",
     "@supabase/ssr": "0.5.2",
     "@supabase/supabase-js": "2.45.4",
     "leaflet": "1.9.4",

@@ -1,32 +1,32 @@
 import { PrismaPg } from "@prisma/adapter-pg";
 import pg from "pg";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
+import { withAccelerate } from "@prisma/extension-accelerate";
 
 type PrismaClientLike = import("@prisma/client").PrismaClient;
 
 /**
  * Node (local dev, `next start`, scripts) uses the standard generated client
- * with its native engine — fast and fully supported. Cloudflare Workers must
- * use the WASM entrypoint: the native engine cannot load there, and its
- * binary loader calls eval(), which workerd forbids. Picked at runtime via
- * the workerd user agent so the same code runs in both places.
+ * with its native engine — fast and fully supported. On Cloudflare Workers:
+ *   · with Accelerate configured (ACCELERATE_URL) → the edge client, pure
+ *     HTTPS via fetch, no sockets at all;
+ *   · otherwise → the WASM entrypoint, whose engine runs as WebAssembly
+ *     (the native engine cannot load there, and its binary loader calls
+ *     eval(), which workerd forbids).
  */
-function loadPrismaClientCtor(): new (options: {
-  adapter: PrismaPg;
+type ClientCtor = new (options: {
+  adapter?: PrismaPg;
+  datasources?: { db: { url: string } };
   log?: ("warn" | "error")[];
-}) => PrismaClientLike {
-  const ua = (globalThis as { navigator?: { userAgent?: string } }).navigator?.userAgent;
-  if (ua === "Cloudflare-Workers") {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const wasm = require("@prisma/client/wasm") as typeof import("@prisma/client/wasm");
-    return wasm.PrismaClient as unknown as new (options: {
-      adapter: PrismaPg;
-      log?: ("warn" | "error")[];
-    }) => PrismaClientLike;
-  }
+}) => PrismaClientLike;
+
+function loadPrismaClientCtor(kind: "wasm" | "node" | "edge"): ClientCtor {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const node = require("@prisma/client") as typeof import("@prisma/client");
-  return node.PrismaClient;
+  if (kind === "wasm") return (require("@prisma/client/wasm") as typeof import("@prisma/client/wasm")).PrismaClient as ClientCtor;
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  if (kind === "edge") return (require("@prisma/client/edge") as typeof import("@prisma/client/edge")).PrismaClient as ClientCtor;
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  return (require("@prisma/client") as typeof import("@prisma/client")).PrismaClient as ClientCtor;
 }
 
 /**
@@ -44,35 +44,49 @@ function loadPrismaClientCtor(): new (options: {
  * Hyperdrive binding on Workers, falling back to DATABASE_URL in Node.
  */
 function createPrismaClient(): PrismaClientLike {
-  // Connection order: Hyperdrive first — its edge-side pool holds long-lived
-  // origin connections, which keeps us clear of Supabase's per-client
-  // throttling of rapid direct connects. Direct TLS to the transaction pooler
-  // is the fallback.
-  try {
-    const env = getCloudflareContext().env as {
-      WORKER_DATABASE_URL?: string;
-      HYPERDRIVE?: { connectionString?: string };
-      DATABASE_URL?: string;
-    };
-    const cs =
-      env.HYPERDRIVE?.connectionString ??
-      env.WORKER_DATABASE_URL ??
-      env.DATABASE_URL;
-    if (cs) return buildClient(cs, !env.WORKER_DATABASE_URL || env.WORKER_DATABASE_URL === cs ? false : true);
-  } catch {
-    // Plain Node — no Worker context here (local dev, build, scripts).
+  const ua = (globalThis as { navigator?: { userAgent?: string } }).navigator?.userAgent;
+  const onWorkers = ua === "Cloudflare-Workers";
+
+  if (onWorkers) {
+    try {
+      const env = getCloudflareContext().env as {
+        ACCELERATE_URL?: string;
+        WORKER_DATABASE_URL?: string;
+        HYPERDRIVE?: { connectionString?: string };
+        DATABASE_URL?: string;
+      };
+
+      // Preferred path on Workers: Prisma Accelerate — every query travels as
+      // plain HTTPS via fetch, no TCP sockets anywhere, immune to the connect
+      // hangs/terminations of direct Worker → Supabase connections.
+      if (env.ACCELERATE_URL) {
+        const client = new (loadPrismaClientCtor("edge"))({
+          datasources: { db: { url: env.ACCELERATE_URL } },
+        });
+        return client.$extends(withAccelerate()) as unknown as PrismaClientLike;
+      }
+
+      // Fallback: pg driver adapter over the Hyperdrive binding.
+      const cs =
+        env.HYPERDRIVE?.connectionString ??
+        env.WORKER_DATABASE_URL ??
+        env.DATABASE_URL;
+      if (cs) return buildClient(cs, "wasm");
+    } catch {
+      // No Worker context available — fall through to the Node path.
+    }
   }
 
   const cs = process.env.DATABASE_URL;
   if (!cs) {
     throw new Error(
-      "Prisma: no connection string. Set DATABASE_URL (Node) or WORKER_DATABASE_URL (Workers)."
+      "Prisma: no connection string. Set DATABASE_URL (Node) or ACCELERATE_URL (Workers)."
     );
   }
-  return buildClient(cs, false);
+  return buildClient(cs, "node");
 }
 
-function buildClient(connectionString: string, ssl: boolean): PrismaClientLike {
+function buildClient(connectionString: string, kind: "wasm" | "node"): PrismaClientLike {
   // adapter-pg@5.x takes a pg.Pool instance (the config-object API is v6+).
   // max: 1 + short idle timeout: release connections quickly so the shared
   // Supabase pooler never saturates; retries (below) paper over the
@@ -86,9 +100,9 @@ function buildClient(connectionString: string, ssl: boolean): PrismaClientLike {
     max: 1,
     connectionTimeoutMillis: 8000,
     idleTimeoutMillis: 15000,
-    ...(ssl || poolerTls ? { ssl: { rejectUnauthorized: false } } : {}),
+    ...(poolerTls ? { ssl: { rejectUnauthorized: false } } : {}),
   });
-  return new (loadPrismaClientCtor())({
+  return new (loadPrismaClientCtor(kind))({
     adapter: new PrismaPg(pool),
     log: process.env.NODE_ENV === "development" ? ["warn", "error"] : ["error"],
   });
@@ -100,7 +114,7 @@ function buildClient(connectionString: string, ssl: boolean): PrismaClientLike {
  * database through this facade is retried with a short backoff, which turns a
  * ~50% per-connect failure into a rare hard error.
  */
-const RETRYABLE = /timeout exceeded when trying to connect|Connection terminated|ECONNRESET|socket hang up|fetch failed/i;
+const RETRYABLE = /timeout exceeded when trying to connect|Connection terminated|ECONNRESET|socket hang up|fetch failed|P6004|P6008|Connection pool timed out/i;
 
 async function withRetry<T>(fn: () => Promise<T>, attempts = 3): Promise<T> {
   let lastError: unknown;
