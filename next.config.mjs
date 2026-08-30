@@ -2,6 +2,11 @@
 const nextConfig = {
   reactStrictMode: true,
 
+  // DB drivers must stay real Node modules in the server bundle — webpack's
+  // net/crypto shims silently hang socket connections on Workers, where the
+  // actual net implementation is provided by the nodejs_compat runtime.
+  serverExternalPackages: ["pg", "@prisma/adapter-pg", "@prisma/client"],
+
   images: {
     unoptimized: true,
 

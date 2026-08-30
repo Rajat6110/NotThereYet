@@ -21,6 +21,7 @@
   },
   "dependencies": {
     "@opennextjs/cloudflare": "^1.20.4",
+    "@prisma/adapter-pg": "^5.19.1",
     "@prisma/client": "^5.19.1",
     "@supabase/ssr": "0.5.2",
     "@supabase/supabase-js": "2.45.4",
@@ -36,6 +37,7 @@
   "devDependencies": {
     "@types/leaflet": "1.9.12",
     "@types/node": "20.14.15",
+    "@types/pg": "^8.23.1",
     "@types/react": "18.3.5",
     "@types/react-dom": "18.3.0",
     "autoprefixer": "10.4.20",

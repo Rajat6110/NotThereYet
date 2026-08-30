@@ -1,5 +1,11 @@
 generator client {
-  provider = "prisma-client-js"
+  provider        = "prisma-client-js"
+  // Driver adapters: PrismaClient is constructed with the pg adapter and
+  // imported from "@prisma/client/wasm" (see lib/prisma.ts) so the query
+  // engine runs as WebAssembly — the only way it can run on Cloudflare
+  // Workers, whose runtime can neither load native binaries nor run the
+  // binary loader's eval().
+  previewFeatures = ["driverAdapters"]
 }
 
 datasource db {

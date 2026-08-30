@@ -4,7 +4,19 @@
   "name": "notthereyet",
   "compatibility_date": "2026-08-28",
   "compatibility_flags": [
+    // Required by @opennextjs/cloudflare — the Next server bundle runs on
+    // Node-compatible APIs (net, crypto, Buffer) inside the Workers runtime.
+    "nodejs_compat",
     "global_fetch_strictly_public"
+  ],
+  // Postgres connection pooler/cacher — the supported path from Workers to
+  // Supabase. Created with: wrangler hyperdrive create notthereyet-db
+  // (binding id is filled in below once created).
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "ed5478852bd6424194fcd2ab90cac545"
+    }
   ],
   "assets": {
     "directory": ".open-next/assets",
