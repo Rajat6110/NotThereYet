@@ -1,4 +1,4 @@
-# NOT THERE YET.
+# NOT THERE YET - Crafted with Love , By - AMITESH.
 
 *A personal travel archive & diary.* Not a travel agency, not a booking platform,
 not a feed. One owner's record of places, people, and everything in between.
