@@ -1,141 +1,77 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
-import { monthYear } from "@/lib/dates";
+import { getArchive, nextPlaces } from "@/lib/queries";
+import { monthYear, yearOf } from "@/lib/dates";
 import type { SomewhereItem } from "@/types";
 
 export const dynamic = "force-dynamic";
 
 /**
- * The Somewhere drawer. Weighs the archive honestly — trips and photographs
- * are the most common things in it — then picks one real row at random.
+ * The Somewhere box: one random thing from the published archive. Reads the
+ * in-memory snapshot (no database round-trip), weighting each kind by how
+ * much of it there is, and never repeats the item passed as ?not=.
  */
-export async function GET() {
-  const [tripCount, mediaCount, postcardCount, memoryCount, learningCount, placeCount] =
-    await Promise.all([
-      prisma.trip.count({ where: { status: "PUBLISHED" } }),
-      prisma.media.count({ where: { media_type: "photo" } }),
-      prisma.postcard.count(),
-      prisma.memory.count(),
-      prisma.learning.count(),
-      prisma.destination.count(),
-    ]);
+export async function GET(request: Request) {
+  const not = new URL(request.url).searchParams.get("not");
+  const a = await getArchive();
 
-  const buckets = [
-    { weight: tripCount, pick: pickTrip },
-    { weight: mediaCount, pick: pickPhoto },
-    { weight: postcardCount, pick: pickPostcard },
-    { weight: memoryCount, pick: pickMemory },
-    { weight: learningCount, pick: pickLearning },
-    { weight: placeCount, pick: pickPlace },
+  const pool: SomewhereItem[] = [
+    ...a.trips.map((t): SomewhereItem => ({
+      kind: "trip",
+      id: t.id,
+      title: t.title,
+      slug: t.slug,
+      place: `${t.place.name}, ${t.country}`,
+      year: yearOf(t.start),
+      image: t.cover?.url,
+      line: t.description ?? undefined,
+    })),
+    ...a.trips.flatMap((t) =>
+      t.media
+        .filter((m) => m.kind === "photo")
+        .map((m): SomewhereItem => ({
+          kind: "photo",
+          id: m.id,
+          tripTitle: t.title,
+          tripSlug: t.slug,
+          image_url: m.url,
+          caption: m.caption ?? undefined,
+        }))
+    ),
+    ...a.postcards.map((c): SomewhereItem => ({
+      kind: "postcard",
+      id: c.id,
+      message: c.message,
+      place: c.place ? `${c.place.name}, ${c.place.country}` : undefined,
+      date: monthYear(c.date),
+      image_url: c.image ?? undefined,
+    })),
+    ...a.memories.map((m): SomewhereItem => ({
+      kind: "memory",
+      id: m.id,
+      content: m.content,
+      tripTitle: m.tripTitle ?? undefined,
+      tripSlug: m.tripSlug ?? undefined,
+    })),
+    ...a.learnings.map((l): SomewhereItem => ({ kind: "learning", id: l.id, content: l.content, category: l.category })),
+    ...nextPlaces(a).map((d): SomewhereItem => ({
+      kind: "place",
+      id: d.id,
+      name: d.place.name,
+      country: d.place.country,
+      status: d.status,
+      reason: d.reason ?? undefined,
+    })),
   ];
-  const total = buckets.reduce((s, b) => s + b.weight, 0);
-  if (total === 0) {
-    return NextResponse.json(
-      {
-        kind: "place",
-        id: "nowhere",
-        name: "Nowhere yet",
-        country: "",
-        status: "DREAMING",
-      } satisfies SomewhereItem,
-      { status: 200 }
-    );
+
+  const choices = pool.length > 1 ? pool.filter((i) => i.id !== not) : pool;
+  if (choices.length === 0) {
+    return NextResponse.json({
+      kind: "learning",
+      id: "empty",
+      content: "The box is empty for now. Things appear here once journeys are published.",
+      category: "OTHER",
+    } satisfies SomewhereItem);
   }
-
-  let roll = Math.floor(Math.random() * total);
-  let chosen = buckets[buckets.length - 1];
-  for (const b of buckets) {
-    if (roll < b.weight) {
-      chosen = b;
-      break;
-    }
-    roll -= b.weight;
-  }
-
-  try {
-    const item = await chosen.pick();
-    return NextResponse.json(item);
-  } catch {
-    return NextResponse.json(
-      {
-        kind: "learning",
-        id: "empty",
-        content: "Even the box can be empty sometimes. Try again.",
-        category: "OTHER",
-      } satisfies SomewhereItem,
-      { status: 200 }
-    );
-  }
-}
-
-async function pickTrip(): Promise<SomewhereItem> {
-  const trips = await prisma.trip.findMany({
-    where: { status: "PUBLISHED" },
-    include: { location: true, cover_media: true },
-  });
-  const t = trips[Math.floor(Math.random() * trips.length)];
-  return {
-    kind: "trip",
-    id: t.id,
-    title: t.title,
-    slug: t.slug,
-    place: `${t.location.name}, ${t.country}`,
-    year: String(new Date(t.start_date).getFullYear()),
-    image: t.cover_media?.public_url ?? undefined,
-    line: t.description ?? undefined,
-  };
-}
-
-async function pickPhoto(): Promise<SomewhereItem> {
-  const photos = await prisma.media.findMany({
-    where: { media_type: "photo" },
-    include: { trip: { select: { title: true } } },
-  });
-  const p = photos[Math.floor(Math.random() * photos.length)];
-  return {
-    kind: "photo",
-    id: p.id,
-    tripTitle: p.trip?.title,
-    image_url: p.public_url,
-    thumb_url: p.thumb_url ?? undefined,
-    caption: p.caption ?? undefined,
-  };
-}
-
-async function pickPostcard(): Promise<SomewhereItem> {
-  const cards = await prisma.postcard.findMany({ include: { location: true, media: true } });
-  const c = cards[Math.floor(Math.random() * cards.length)];
-  return {
-    kind: "postcard",
-    id: c.id,
-    message: c.message,
-    place: c.location ? `${c.location.name}, ${c.location.country}` : undefined,
-    date: monthYear(c.date),
-    image_url: c.media?.public_url ?? undefined,
-  };
-}
-
-async function pickMemory(): Promise<SomewhereItem> {
-  const memories = await prisma.memory.findMany({ include: { trip: { select: { title: true } } } });
-  const m = memories[Math.floor(Math.random() * memories.length)];
-  return { kind: "memory", id: m.id, content: m.content ?? "Felt good.", tripTitle: m.trip?.title };
-}
-
-async function pickLearning(): Promise<SomewhereItem> {
-  const learnings = await prisma.learning.findMany();
-  const l = learnings[Math.floor(Math.random() * learnings.length)];
-  return { kind: "learning", id: l.id, content: l.content, category: l.category };
-}
-
-async function pickPlace(): Promise<SomewhereItem> {
-  const places = await prisma.destination.findMany({ include: { location: true } });
-  const p = places[Math.floor(Math.random() * places.length)];
-  return {
-    kind: "place",
-    id: p.id,
-    name: p.location.name,
-    country: p.location.country,
-    status: p.status,
-    reason: p.reason ?? undefined,
-  };
+  const item = choices[Math.floor(Math.random() * choices.length)];
+  return NextResponse.json(item, { headers: { "Cache-Control": "no-store" } });
 }

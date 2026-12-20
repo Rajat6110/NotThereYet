@@ -16,16 +16,14 @@ async function requireOwner() {
 
 function refreshPublic() {
   bumpArchive();
-  revalidatePath("/");
-  revalidatePath("/atlas");
-  revalidatePath("/atlas/been");
-  revalidatePath("/atlas/next");
-  revalidatePath("/memories");
-  revalidatePath("/journey");
 }
 
-/** Find-or-create the place dictionary row. */
-export async function resolveLocation(input: {
+/**
+ * Find-or-create the place dictionary row. Not exported: everything in a
+ * "use server" file that is exported becomes a publicly callable endpoint,
+ * and this one must only run behind an owner check.
+ */
+async function resolveLocation(input: {
   name: string;
   country: string;
   region?: string | null;
@@ -35,7 +33,18 @@ export async function resolveLocation(input: {
   const name = input.name.trim();
   const country = input.country.trim();
   const existing = await prisma.location.findFirst({ where: { name, country } });
-  if (existing) return existing;
+  if (existing) {
+    // A place first saved without coordinates gets them as soon as they're known,
+    // so it can finally appear on the atlas.
+    const hasCoords = input.latitude != null && input.longitude != null;
+    if (hasCoords && existing.latitude === 0 && existing.longitude === 0) {
+      return prisma.location.update({
+        where: { id: existing.id },
+        data: { latitude: input.latitude!, longitude: input.longitude! },
+      });
+    }
+    return existing;
+  }
   return prisma.location.create({
     data: {
       name,
@@ -172,9 +181,15 @@ export async function deleteTrip(tripId: string) {
   const user = await requireOwner();
   await assertOwnsTrip(user.id, tripId);
 
-  // Safe deletion — no orphaned storage files.
-  const media = await prisma.media.findMany({ where: { trip_id: tripId }, select: { storage_path: true } });
-  await Promise.allSettled(media.map((m) => deleteObject(m.storage_path)));
+  // Safe deletion — no orphaned storage files, and no media rows left
+  // pointing at files that no longer exist (they used to fall back into the
+  // inbox as broken images, because the FK only nulls trip_id).
+  const media = await prisma.media.findMany({ where: { trip_id: tripId }, select: { id: true, storage_path: true } });
+  await Promise.allSettled(
+    media.filter((m) => !m.storage_path.startsWith("demo/")).map((m) => deleteObject(m.storage_path))
+  );
+  await prisma.trip.update({ where: { id: tripId }, data: { cover_media_id: null } });
+  await prisma.media.deleteMany({ where: { id: { in: media.map((m) => m.id) } } });
   await prisma.trip.delete({ where: { id: tripId } });
 
   refreshPublic();
@@ -213,6 +228,10 @@ export type CommitMediaInput = {
 export async function commitMedia(input: CommitMediaInput) {
   const user = await requireOwner();
   if (input.tripId) await assertOwnsTrip(user.id, input.tripId);
+  // Only files uploaded into this owner's own folder can be recorded.
+  if (!input.path.startsWith(`${user.id}/`) || input.path.includes("..")) {
+    throw new Error("That upload doesn't belong to this account.");
+  }
 
   const media = await prisma.media.create({
     data: {
@@ -254,20 +273,22 @@ export async function updateMedia(
   if (patch.altText !== undefined) data.alt_text = patch.altText?.trim() || null;
   if (patch.isAlive !== undefined) data.is_alive = patch.isAlive;
   if (patch.isFavourite !== undefined) data.is_favourite = patch.isFavourite;
-  if (patch.tripId !== undefined) {
+  if (patch.tripId !== undefined && patch.tripId !== media.trip_id) {
     data.trip_id = patch.tripId || null;
     if (patch.tripId) await assertOwnsTrip(user.id, patch.tripId);
     await prisma.mediaEvent.create({
       data: { user_id: user.id, media_id: mediaId, event: patch.tripId ? "ASSIGNED_TO_TRIP" : "RETURNED_TO_INBOX" },
     });
   }
-  if (patch.isCover !== undefined && patch.tripId) {
+  const coverTripId = patch.tripId ?? media.trip_id;
+  if (patch.isCover !== undefined && coverTripId) {
     // Only one cover per trip.
-    await prisma.media.updateMany({ where: { trip_id: patch.tripId }, data: { is_cover: false } });
+    await prisma.media.updateMany({ where: { trip_id: coverTripId }, data: { is_cover: false } });
     data.is_cover = patch.isCover;
-    if (patch.isCover) {
-      await prisma.trip.update({ where: { id: patch.tripId }, data: { cover_media_id: mediaId } });
-    }
+    await prisma.trip.update({
+      where: { id: coverTripId },
+      data: { cover_media_id: patch.isCover ? mediaId : null },
+    });
   }
 
   await prisma.media.update({ where: { id: mediaId }, data });

@@ -10,6 +10,19 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
+        // ── Public site: "alpine night". Warm light means lived (Been),
+        // cool lichen means still open (Next) — colour carries meaning.
+        night: {
+          DEFAULT: "#0B1422",
+          deep: "#070D17",
+          raised: "#111D30",
+          line: "#22324A",
+        },
+        snow: { DEFAULT: "#E8EDF2", dim: "#BAC6D3" },
+        mist: "#8396AB",
+        amber: { DEFAULT: "#F2A541", soft: "#F6C27A", deep: "#B9741A" },
+        lichen: { DEFAULT: "#7FB7A4", soft: "#A9D3C4" },
+        // ── Studio (admin) palette, unchanged.
         // Paper, warm and faintly textured. Never pure white.
         paper: {
           DEFAULT: "#F1EEE6",
@@ -38,6 +51,7 @@ const config: Config = {
       },
       fontFamily: {
         serif: ["var(--font-serif)", "Georgia", "serif"],
+        display: ["var(--font-serif)", "Georgia", "serif"],
         sans: ["var(--font-sans)", "system-ui", "sans-serif"],
         shout: ["var(--font-shout)", "Arial Narrow", "Impact", "sans-serif"],
       },
@@ -59,6 +73,7 @@ const config: Config = {
       maxWidth: {
         measure: "38rem", // reading measure for body copy
         page: "72rem",
+        wide: "88rem",
       },
       spacing: {
         // generous, editorial rhythm
@@ -89,12 +104,22 @@ const config: Config = {
           "0%, 100%": { transform: "translateY(0)" },
           "50%": { transform: "translateY(-6px)" },
         },
+        rise: {
+          "0%": { opacity: "0", transform: "translateY(0.6em)" },
+          "100%": { opacity: "1", transform: "translateY(0)" },
+        },
+        fade: {
+          "0%": { opacity: "0" },
+          "100%": { opacity: "1" },
+        },
       },
       animation: {
         "slow-bloom": "slow-bloom 1.6s cubic-bezier(0.22,0.61,0.24,1) both",
         "fade-up": "fade-up 0.9s cubic-bezier(0.22,0.61,0.24,1) both",
         "hint-drop": "hint-drop 2.2s ease-in-out infinite",
         float: "float 5s ease-in-out infinite",
+        "rise": "rise 1.1s cubic-bezier(0.2,0.7,0.1,1) both",
+        "fade": "fade 1.4s ease both",
       },
     },
   },

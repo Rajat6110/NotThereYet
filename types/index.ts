@@ -53,6 +53,7 @@ export type SomewhereItem =
       kind: "photo";
       id: string;
       tripTitle?: string;
+      tripSlug?: string;
       image_url: string;
       thumb_url?: string;
       caption?: string;
@@ -65,7 +66,7 @@ export type SomewhereItem =
       date: string;
       image_url?: string;
     }
-  | { kind: "memory"; id: string; content: string; tripTitle?: string }
+  | { kind: "memory"; id: string; content: string; tripTitle?: string; tripSlug?: string }
   | { kind: "learning"; id: string; content: string; category: LearningCategory }
   | {
       kind: "place";

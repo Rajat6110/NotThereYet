@@ -20,6 +20,14 @@ async function main() {
   // ── Reset mode: wipe only the seeded rows so the script stays re-runnable.
   const DEMO_SLUGS = ["winter-in-kyoto-2025", "iceland-low-season-2026", "manali-off-season"];
   if (process.env.RESET_DEMO === "1") {
+    // Rows with fixed demo ids would otherwise survive the trip delete (their
+    // trip_id is just nulled) and make the re-seed fail on a duplicate id.
+    await prisma.memory.deleteMany({ where: { id: { in: ["mem-kyoto"] } } });
+    await prisma.postcard.deleteMany({ where: { id: { in: ["card-kyoto", "card-iceland"] } } });
+    await prisma.learning.deleteMany({ where: { id: { in: ["learning-one"] } } });
+    await prisma.whyTravel.deleteMany({ where: { id: { in: ["why-2025"] } } });
+    await prisma.trip.updateMany({ where: { slug: { in: DEMO_SLUGS } }, data: { cover_media_id: null } });
+    await prisma.media.deleteMany({ where: { storage_path: { startsWith: "demo/" } } });
     await prisma.trip.deleteMany({ where: { slug: { in: DEMO_SLUGS } } });
     await prisma.destination.deleteMany({ where: { location: { name: { in: ["Kyoto", "Reykjavík", "Ladakh", "Patagonia", "Geiranger"] } } } });
   }

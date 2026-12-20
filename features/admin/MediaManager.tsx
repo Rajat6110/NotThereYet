@@ -54,7 +54,7 @@ export function MediaManager({ tripId, items }: { tripId: string; items: Managed
               label="COVER"
               on={m.is_cover}
               disabled={busy}
-              onClick={() => void act(() => updateMedia(m.id, { tripId, isCover: true }))}
+              onClick={() => void act(() => updateMedia(m.id, { isCover: true }))}
             />
             <Toggle
               label="FAVOURITE"

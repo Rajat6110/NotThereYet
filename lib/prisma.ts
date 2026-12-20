@@ -43,9 +43,28 @@ function loadPrismaClientCtor(kind: "wasm" | "node" | "edge"): ClientCtor {
  * query at request time resolves the connection string — preferring the
  * Hyperdrive binding on Workers, falling back to DATABASE_URL in Node.
  */
-function createPrismaClient(): PrismaClientLike {
+export function isWorkers() {
   const ua = (globalThis as { navigator?: { userAgent?: string } }).navigator?.userAgent;
-  const onWorkers = ua === "Cloudflare-Workers";
+  return ua === "Cloudflare-Workers";
+}
+
+/**
+ * On Workers, the request's ExecutionContext — a stable key for "this
+ * request". Sockets opened while serving one request cannot be used by
+ * another (workerd cancels or hangs them), which is what made the old
+ * process-wide pool time out so often.
+ */
+export function requestScope(): object | null {
+  if (!isWorkers()) return null;
+  try {
+    return (getCloudflareContext().ctx as object) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function createPrismaClient(): PrismaClientLike {
+  const onWorkers = isWorkers();
 
   if (onWorkers) {
     try {
@@ -97,7 +116,10 @@ function buildClient(connectionString: string, kind: "wasm" | "node"): PrismaCli
   const poolerTls = /pooler\.supabase\.com/.test(connectionString);
   const pool = new pg.Pool({
     connectionString,
-    max: 1,
+    // On Workers the pool lives for one request and Hyperdrive does the real
+    // pooling, so a few parallel connections are fine; on Node, stay at 1
+    // to be gentle with the shared Supabase pooler.
+    max: kind === "wasm" ? 4 : 1,
     connectionTimeoutMillis: 8000,
     idleTimeoutMillis: 15000,
     ...(poolerTls ? { ssl: { rejectUnauthorized: false } } : {}),
@@ -135,7 +157,19 @@ const globalForPrisma = globalThis as unknown as {
   __notThereYetPrisma?: PrismaClientLike;
 };
 
+const perRequestClients = new WeakMap<object, PrismaClientLike>();
+
 function getClient(): PrismaClientLike {
+  const scope = requestScope();
+  if (scope) {
+    // Workers: one client (and pool) per request — never shared.
+    let client = perRequestClients.get(scope);
+    if (!client) {
+      client = createPrismaClient();
+      perRequestClients.set(scope, client);
+    }
+    return client;
+  }
   globalForPrisma.__notThereYetPrisma ??= createPrismaClient();
   return globalForPrisma.__notThereYetPrisma;
 }

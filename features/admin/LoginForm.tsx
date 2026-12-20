@@ -1,12 +1,12 @@
 "use client";
 
-import { useFormState } from "react-dom";
+import { useActionState } from "react";
 import { signIn, type AuthState } from "@/lib/actions/auth";
 
 const initialState: AuthState = { error: null };
 
 export function LoginForm() {
-  const [state, formAction, pending] = useFormState(signIn, initialState);
+  const [state, formAction, pending] = useActionState(signIn, initialState);
 
   return (
     <form action={formAction} className="space-y-5">

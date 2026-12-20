@@ -1,44 +1,31 @@
-"use client";
-
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
 import { cx } from "@/lib/cx";
 
 const TABS = [
-  { key: "travel", label: "Travel", href: "/memories" },
-  { key: "alive", label: "Alive", href: "/memories?view=alive" },
-  { key: "learnings", label: "Learnings", href: "/memories?view=learnings" },
+  { key: "travel", label: "Journeys", href: "/memories" },
+  { key: "alive", label: "Marked alive", href: "/memories?view=alive" },
+  { key: "learnings", label: "Learned", href: "/memories?view=learnings" },
 ] as const;
 
 export type MemoriesView = (typeof TABS)[number]["key"];
 
-export function MemoriesTabs({ current }: { current: MemoriesView }) {
-  const router = useRouter();
-  const searchParams = useSearchParams();
-
+export function MemoriesTabs({ current, counts }: { current: MemoriesView; counts: Record<MemoriesView, number> }) {
   return (
-    <nav
-      aria-label="Sections of the memory archive"
-      className="flex flex-wrap gap-x-10 gap-y-3 border-b border-paper/15 pb-4"
-    >
+    <nav aria-label="Parts of the archive" className="mt-10 flex flex-wrap gap-2">
       {TABS.map((tab) => (
         <Link
           key={tab.key}
           href={tab.href}
-          onClick={(e) => {
-            e.preventDefault();
-            const params = new URLSearchParams(searchParams.toString());
-            if (tab.key === "travel") params.delete("view");
-            else params.set("view", tab.key);
-            router.push(tab.key === "travel" ? "/memories" : `/memories?view=${tab.key}`, { scroll: false });
-          }}
+          scroll={false}
           aria-current={current === tab.key ? "page" : undefined}
           className={cx(
-            "text-meta uppercase tracking-meta transition-colors",
-            current === tab.key ? "text-ochre" : "text-paper/60 hover:text-ochre-bright"
+            "rounded-full border px-4 py-2 text-[0.9375rem] transition-colors",
+            current === tab.key
+              ? "border-snow bg-snow text-night"
+              : "border-night-line text-snow/75 hover:border-snow/40 hover:text-snow"
           )}
         >
-          {tab.label}
+          {tab.label} <span className={current === tab.key ? "text-night/60" : "text-mist"}>{counts[tab.key]}</span>
         </Link>
       ))}
     </nav>

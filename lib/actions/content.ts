@@ -15,14 +15,7 @@ async function requireOwner() {
 
 function refresh() {
   bumpArchive();
-  revalidatePath("/");
-  revalidatePath("/atlas");
-  revalidatePath("/atlas/next");
-  revalidatePath("/alongside");
-  revalidatePath("/postcards");
-  revalidatePath("/memories");
-  revalidatePath("/why");
-  revalidatePath("/admin");
+  revalidatePath("/admin", "layout");
 }
 
 // ── Destinations (the Been / Next atlas) ─────────────────────────────
@@ -42,6 +35,17 @@ export async function upsertDestination(input: {
   let location = await prisma.location.findFirst({
     where: { name: input.name.trim(), country: input.country.trim() },
   });
+  if (
+    location &&
+    input.latitude != null &&
+    input.longitude != null &&
+    (location.latitude !== input.latitude || location.longitude !== input.longitude)
+  ) {
+    location = await prisma.location.update({
+      where: { id: location.id },
+      data: { latitude: input.latitude, longitude: input.longitude },
+    });
+  }
   if (!location) {
     location = await prisma.location.create({
       data: {
@@ -103,6 +107,7 @@ export async function savePerson(input: { id?: string | null; name: string; phot
         notes: input.notes?.trim() || null,
       },
     });
+    refresh(); // edits used to never reach the public site until the cache expired
     return { id: input.id };
   }
 

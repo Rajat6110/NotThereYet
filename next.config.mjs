@@ -8,10 +8,12 @@ const nextConfig = {
   serverExternalPackages: ["pg", "@prisma/adapter-pg", "@prisma/client"],
 
   images: {
-    unoptimized: true,
-
-    formats: ["image/avif", "image/webp"],
-    minimumCacheTTL: 2678400,
+    // Resizing is delegated to the image host (see lib/image-loader.ts):
+    // Cloudflare Workers can't run Next's built-in optimizer.
+    loader: "custom",
+    loaderFile: "./lib/image-loader.ts",
+    deviceSizes: [480, 768, 1080, 1440, 1920, 2400],
+    imageSizes: [96, 160, 256, 384],
 
     remotePatterns: [
       {
@@ -44,12 +46,24 @@ const nextConfig = {
           },
         ],
       },
+      {
+        // The globe's land dots never change between deploys of the same file.
+        source: "/globe-land.bin",
+        headers: [{ key: "Cache-Control", value: "public, max-age=604800, stale-while-revalidate=86400" }],
+      },
     ];
   },
 };
 
 export default nextConfig;
 
-import("@opennextjs/cloudflare").then((m) =>
-  m.initOpenNextCloudflareForDev()
-);
+// Cloudflare bindings in `next dev`. Optional: without a local Hyperdrive
+// connection string wrangler throws, which used to crash `npm run dev`
+// outright. Now dev simply runs on DATABASE_URL instead.
+if (process.env.NODE_ENV === "development") {
+  import("@opennextjs/cloudflare")
+    .then((m) => m.initOpenNextCloudflareForDev())
+    .catch((e) => {
+      console.warn(`[dev] Cloudflare bindings unavailable (${e?.message ?? e}); using DATABASE_URL.`);
+    });
+}

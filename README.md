@@ -26,13 +26,14 @@ Two experiences, one codebase:
 
 | Layer      | Choice |
 |------------|--------|
-| Framework  | Next.js 14 (App Router, TypeScript, Server Components first) |
-| Styling    | Tailwind CSS with a custom token system (parchment / forest / rare ochre) |
-| Typefaces  | Cormorant Garamond (editorial serif) + Inter (quiet sans), via `next/font` |
+| Framework  | Next.js 15 (App Router, TypeScript, Server Components first), React 19 |
+| Styling    | Tailwind CSS, "alpine night" tokens: night, snow, mist, amber (Been), lichen (Next) |
+| Typefaces  | Newsreader (diary serif) + Schibsted Grotesk (sans) + Anton (wordmark only), self-hosted |
+| 3D         | three.js via @react-three/fiber — the night globe on the homepage, atlas and trip pages |
 | Data       | PostgreSQL hosted on **Supabase**, accessed through **Prisma** |
 | Auth       | Supabase Auth (email/password), session via `@supabase/ssr` cookies |
 | Storage    | Supabase Storage bucket `media`; only paths/metadata live in Postgres |
-| Map        | Leaflet + OpenStreetMap tiles (no API keys client-side), custom-styled dark |
+| Map        | 3D globe (land dots in `public/globe-land.bin`, built by `scripts/generate-globe-dots.mjs`) + a Leaflet/OSM flat-map toggle |
 
 ## Prerequisites
 
@@ -117,7 +118,30 @@ npm run dev        # http://localhost:3000
 One photograph can live in a trip, be Alive, and carry a postcard — always the
 same row, never a copy.
 
-## Design system notes
+## Running without a database
+
+With no `DATABASE_URL` set, the public site serves a built-in demo archive
+(`lib/archive/demo.ts`, the same content as the seed), so a fresh clone runs
+with just `npm install && npm run dev`. The studio needs Supabase keys.
+
+## Performance notes
+
+- The whole published archive is read in one pass (7 queries) into an
+  in-memory snapshot (`lib/queries.ts`), reused for 60 s and dropped on every
+  studio edit. A page view normally costs zero database round-trips. If a
+  reload fails, the last good snapshot keeps being served.
+- Images are resized by their host through `lib/image-loader.ts` (Cloudflare
+  Workers can't run Next's optimizer), so phones download phone-sized photos.
+- three.js loads only when a globe is about to scroll into view, renders only
+  while visible, and respects `prefers-reduced-motion`.
+- Middleware runs only on `/admin`.
+
+## Security
+
+Never commit `.env` — it is git-ignored. If real keys were ever pushed,
+rotate them (Supabase database password, service-role key, anon key).
+
+## Design system notes (previous design)
 
 Tokens live in `tailwind.config.ts`: parchment `#F1EEE6/#EAE6DC/#E7E2D7`,
 forest `#17221D/#101813/#1B2520`, ochre `#B56E3A/#C07A43` used sparingly,

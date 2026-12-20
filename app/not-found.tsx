@@ -1,25 +1,28 @@
 import Link from "next/link";
-import { NaturePage } from "@/components/ui/NaturePage";
-import { NATURE } from "@/lib/demo-images";
 
 export default function NotFound() {
   return (
-    <NaturePage src={NATURE.valleyMist} alt="A quiet valley under soft light">
-      <section className="mx-auto flex min-h-[60svh] max-w-page flex-col items-center justify-center px-4 text-center sm:px-6">
-        <p className="eyebrow text-forest-mist">NOT THERE</p>
-        <h1 className="display mt-4 max-w-xl text-display text-paper">
-          This page isn&rsquo;t here yet.
-        </h1>
-        <p className="mt-6 max-w-measure font-serif italic text-paper/75">
-          Maybe it never was. The archive is still where you left it.
-        </p>
-        <Link
-          href="/"
-          className="mt-10 border-b border-ochre pb-0.5 text-meta uppercase tracking-meta text-ochre-bright transition-colors hover:text-paper"
-        >
-          BACK TO THE ARCHIVE →
+    <main
+      id="main"
+      className="flex min-h-[100svh] flex-col items-start justify-center bg-[radial-gradient(ellipse_at_30%_30%,#16294a_0%,#0b1422_60%)] px-6 sm:px-16"
+    >
+      <Link href="/" className="font-shout text-lg uppercase tracking-[0.06em] text-snow">
+        Not there yet<span className="text-amber">.</span>
+      </Link>
+      <h1 className="display mt-16 max-w-2xl text-[clamp(2.5rem,7vw,5rem)] text-snow">
+        Nothing is kept at this address.
+      </h1>
+      <p className="mt-5 max-w-md font-serif text-xl italic text-snow/75">
+        The page may have moved, or the journey may still be a draft.
+      </p>
+      <div className="mt-10 flex flex-wrap gap-3">
+        <Link href="/" className="rounded-full bg-amber px-5 py-2.5 font-medium text-night hover:bg-amber-soft">
+          Go to the front page
         </Link>
-      </section>
-    </NaturePage>
+        <Link href="/atlas" className="rounded-full border border-snow/25 px-5 py-2.5 text-snow hover:border-snow/60">
+          Open the atlas
+        </Link>
+      </div>
+    </main>
   );
 }
