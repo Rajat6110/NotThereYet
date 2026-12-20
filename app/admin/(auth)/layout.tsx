@@ -4,6 +4,9 @@ import { getSessionUser } from "@/lib/auth";
 import { AdminRail } from "@/components/admin/AdminRail";
 import { prisma } from "@/lib/prisma";
 
+// Always per-request: these pages depend on the visitor's session.
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: "The Studio",
   robots: { index: false, follow: false },
@@ -16,7 +19,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const inboxCount = await prisma.media.count({ where: { trip_id: null } });
 
   return (
-    <div className="flex min-h-svh bg-paper">
+    <div className="flex min-h-svh bg-paper text-ink">
       <div className="sticky top-0 hidden h-svh w-60 shrink-0 md:block">
         <AdminRail inboxCount={inboxCount} />
       </div>

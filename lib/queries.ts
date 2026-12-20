@@ -1,257 +1,382 @@
-import { prisma } from "@/lib/prisma";
-import { Prisma, DestinationStatus } from "@prisma/client";
-import { unstable_cache } from "next/cache";
+import { prisma, requestScope } from "@/lib/prisma";
 import { daysBetween } from "@/lib/dates";
-import { ARCHIVE_TAGS } from "@/lib/cache";
-
-/** The public archive never filters by user — it is one owner's diary. */
-
-const publishedTripWhere = { status: "PUBLISHED" as const };
+import { DEMO_ARCHIVE, EMPTY_ARCHIVE } from "@/lib/archive/demo";
+import type {
+  ArchiveSnapshot,
+  ArchiveStats,
+  Destination,
+  Photo,
+  Place,
+  Trip,
+} from "@/lib/archive/types";
 
 /**
- * Public reads are cached (and re-validated by tag on every studio mutation),
- * so repeat page loads do not wait on a round-trip to the database.
+ * The public archive is small (one person's diary), so the whole published
+ * part of it is read in ONE pass of seven queries and kept in memory as a
+ * snapshot. Every public page derives its view from that snapshot.
+ *
+ * Why: the old code ran 6–10 queries per page view, each through a fresh
+ * TCP connection from the Worker with retries, and its `unstable_cache`
+ * layer did nothing on Cloudflare (no incremental cache is configured), so
+ * every navigation waited on the database. Now a page view costs zero
+ * queries while the snapshot is warm.
+ *
+ *  · warm for SNAPSHOT_TTL_MS; studio mutations drop it immediately;
+ *  · concurrent misses share one in-flight load;
+ *  · if a reload fails, the last good snapshot keeps being served;
+ *  · with no database configured at all, the built-in demo archive is used.
  */
-const TAGS = {
-  trips: [ARCHIVE_TAGS[0]] as string[],
-  destinations: [ARCHIVE_TAGS[1]] as string[],
-  people: [ARCHIVE_TAGS[2]] as string[],
-  media: [ARCHIVE_TAGS[3]] as string[],
-  memories: [ARCHIVE_TAGS[4]] as string[],
-  postcards: [ARCHIVE_TAGS[5]] as string[],
-  learnings: [ARCHIVE_TAGS[6]] as string[],
-  why: [ARCHIVE_TAGS[7]] as string[],
-  all: ARCHIVE_TAGS as unknown as string[],
+const SNAPSHOT_TTL_MS = 60_000;
+
+type CacheState = {
+  value: ArchiveSnapshot | null;
+  loadedAt: number;
+  inflight: Promise<ArchiveSnapshot> | null;
 };
-const CACHE_TTL = 600; // safety net; mutations normally bust via tags
 
-async function rawArchiveStats() {
-  const [trips, places, days, people, photos, videos] = await Promise.all([
-    prisma.trip.count({ where: publishedTripWhere }),
-    prisma.destination.count({ where: { status: DestinationStatus.BEEN } }),
+// On Workers an in-flight load belongs to the request that started it (its
+// sockets can't serve anyone else), so concurrent requests each load their
+// own copy; on Node they share one.
+const inflightByRequest = new WeakMap<object, Promise<ArchiveSnapshot>>();
+
+const globalCache = globalThis as unknown as { __nty_archive?: CacheState };
+const cache: CacheState = (globalCache.__nty_archive ??= {
+  value: null,
+  loadedAt: 0,
+  inflight: null,
+});
+
+/** Drop the warm snapshot — called by every studio mutation. */
+export function invalidateArchive() {
+  cache.value = null;
+  cache.loadedAt = 0;
+}
+
+export async function getArchive(): Promise<ArchiveSnapshot> {
+  const fresh = cache.value && Date.now() - cache.loadedAt < SNAPSHOT_TTL_MS;
+  if (fresh) return cache.value!;
+  const scope = requestScope();
+  if (scope) {
+    let p = inflightByRequest.get(scope);
+    if (!p) {
+      p = load();
+      inflightByRequest.set(scope, p);
+    }
+    return p;
+  }
+  cache.inflight ??= load().finally(() => {
+    cache.inflight = null;
+  });
+  return cache.inflight;
+}
+
+function load(): Promise<ArchiveSnapshot> {
+  return loadSnapshot()
+      .then((snapshot) => {
+        cache.value = snapshot;
+        cache.loadedAt = Date.now();
+        return snapshot;
+      })
+      .catch((error: unknown) => {
+        const message = String((error as Error)?.message ?? error);
+        if (/no connection string/i.test(message)) {
+          // No database configured — show the demo archive.
+          cache.value = DEMO_ARCHIVE;
+          cache.loadedAt = Date.now();
+          return DEMO_ARCHIVE;
+        }
+        console.error("[archive] could not load the snapshot:", message);
+        // Keep serving the last good copy; retry soon rather than every request.
+        if (cache.value) {
+          cache.loadedAt = Date.now() - SNAPSHOT_TTL_MS + 10_000;
+          return cache.value;
+        }
+        return EMPTY_ARCHIVE;
+      });
+}
+
+// ── Loading ─────────────────────────────────────────────────────────
+
+type DbLocation = {
+  id: string;
+  name: string;
+  country: string;
+  region: string | null;
+  latitude: number;
+  longitude: number;
+};
+type DbMedia = {
+  id: string;
+  public_url: string;
+  media_type: string;
+  caption: string | null;
+  alt_text: string | null;
+  width: number | null;
+  height: number | null;
+  is_alive: boolean;
+  is_favourite: boolean;
+};
+
+const toPlace = (l: DbLocation): Place => ({
+  id: l.id,
+  name: l.name,
+  country: l.country,
+  region: l.region,
+  lat: l.latitude,
+  lng: l.longitude,
+});
+
+const toPhoto = (m: DbMedia, trip: { slug: string; title: string } | null): Photo => ({
+  id: m.id,
+  url: m.public_url,
+  kind: m.media_type === "video" ? "video" : "photo",
+  caption: m.caption,
+  alt: m.alt_text ?? m.caption,
+  width: m.width,
+  height: m.height,
+  isAlive: m.is_alive,
+  isFavourite: m.is_favourite,
+  tripSlug: trip?.slug ?? null,
+  tripTitle: trip?.title ?? null,
+});
+
+const iso = (d: Date | null | undefined) => (d ? new Date(d).toISOString() : null);
+
+async function loadSnapshot(): Promise<ArchiveSnapshot> {
+  const published = { status: "PUBLISHED" as const };
+  const [trips, destinations, people, memories, learnings, postcards, why] = await Promise.all([
     prisma.trip.findMany({
-      where: publishedTripWhere,
-      select: { start_date: true, end_date: true },
+      where: published,
+      orderBy: { start_date: "desc" },
+      include: {
+        location: true,
+        cover_media: true,
+        moods: { include: { mood: true } },
+        people: { include: { person: { select: { id: true, name: true, slug: true } } } },
+        media: { orderBy: { created_at: "asc" } },
+        memories: { orderBy: { created_at: "asc" } },
+      },
     }),
-    prisma.person.count(),
-    prisma.media.count({ where: { media_type: "photo" } }),
-    prisma.media.count({ where: { media_type: "video" } }),
-  ]);
-
-  const daysAway = days.reduce((sum, t) => sum + daysBetween(t.start_date, t.end_date), 0);
-
-  return { trips, places, daysAway, people, photos, videos };
-}
-export const getArchiveStats = unstable_cache(rawArchiveStats, ["archive-stats"], {
-  tags: TAGS.all,
-  revalidate: CACHE_TTL,
-});
-
-async function rawPublicTrips() {
-  return prisma.trip.findMany({
-    where: publishedTripWhere,
-    orderBy: [{ start_date: "desc" }],
-    include: {
-      location: true,
-      cover_media: true,
-      moods: { include: { mood: true } },
-      people: { include: { person: true } },
-      _count: { select: { media: true } },
-    },
-  });
-}
-export const getPublicTrips = unstable_cache(rawPublicTrips, ["public-trips"], {
-  tags: [...TAGS.trips, ...TAGS.destinations, ...TAGS.people, ...TAGS.media],
-  revalidate: CACHE_TTL,
-});
-
-async function rawTripBySlug(slug: string) {
-  return prisma.trip.findUnique({
-    where: { slug },
-    include: {
-      location: true,
-      cover_media: true,
-      moods: { include: { mood: true } },
-      people: { include: { person: true } },
-      media: { orderBy: { created_at: "asc" } },
-      memories: true,
-    },
-  });
-}
-export const getTripBySlug = (slug: string) =>
-  unstable_cache(async () => rawTripBySlug(slug), [`trip-${slug}`], {
-    tags: TAGS.all,
-    revalidate: CACHE_TTL,
-  })();
-
-async function rawDestinations() {
-  return prisma.destination.findMany({
-    orderBy: [{ status: "asc" }, { created_at: "asc" }],
-    include: { location: true },
-  });
-}
-export const getDestinations = unstable_cache(rawDestinations, ["destinations"], {
-  tags: TAGS.destinations,
-  revalidate: CACHE_TTL,
-});
-
-/** Been places rendered as chapters — each carries its trips. */
-async function rawBeenChapters() {
-  const been = await prisma.destination.findMany({
-    where: { status: DestinationStatus.BEEN },
-    include: {
-      location: true,
-    },
-  });
-  const trips = await prisma.trip.findMany({
-    where: publishedTripWhere,
-    orderBy: { start_date: "asc" },
-    include: { cover_media: true },
-  });
-  return been.map((d) => ({
-    ...d,
-    trips: trips.filter((t) => t.location_id === d.location_id),
-    firstVisit: trips.filter((t) => t.location_id === d.location_id)[0]?.start_date ?? null,
-    lastVisit: [...trips.filter((t) => t.location_id === d.location_id)]
-      .sort((a, b) => new Date(b.start_date).getTime() - new Date(a.start_date).getTime())[0]?.start_date ?? null,
-  }));
-}
-export const getBeenChapters = unstable_cache(rawBeenChapters, ["been-chapters"], {
-  tags: [...TAGS.destinations, ...TAGS.trips],
-  revalidate: CACHE_TTL,
-});
-
-async function rawNextPlaces() {
-  return prisma.destination.findMany({
-    where: { status: { not: DestinationStatus.BEEN } },
-    orderBy: { status: "asc" },
-    include: { location: true },
-  });
-}
-export const getNextPlaces = unstable_cache(rawNextPlaces, ["next-places"], {
-  tags: TAGS.destinations,
-  revalidate: CACHE_TTL,
-});
-
-async function rawAliveItems() {
-  const [aliveMedia, memories] = await Promise.all([
-    prisma.media.findMany({
-      where: { is_alive: true },
+    prisma.destination.findMany({ orderBy: { created_at: "asc" }, include: { location: true } }),
+    prisma.person.findMany({
+      orderBy: { created_at: "asc" },
+      include: { trips: { where: { trip: published }, select: { trip_id: true } } },
+    }),
+    // Loose memories, or memories of published journeys — never of drafts.
+    prisma.memory.findMany({
+      where: { OR: [{ trip_id: null }, { trip: published }] },
       orderBy: { created_at: "desc" },
       include: { trip: { select: { slug: true, title: true } } },
     }),
-    prisma.memory.findMany({
+    prisma.learning.findMany({
       orderBy: { created_at: "desc" },
+      include: { trip: { select: { slug: true, title: true, status: true } } },
+    }),
+    prisma.postcard.findMany({
+      orderBy: { date: "desc" },
       include: {
-        trip: { select: { slug: true, title: true } },
-        media: true,
+        location: true,
+        media: { select: { public_url: true } },
+        trip: { select: { slug: true, status: true } },
       },
     }),
+    prisma.whyTravel.findFirst({ where: { is_current: true } }),
   ]);
-  return { aliveMedia, memories };
-}
-export const getAliveItems = unstable_cache(rawAliveItems, ["alive-items"], {
-  tags: [...TAGS.media, ...TAGS.memories],
-  revalidate: CACHE_TTL,
-});
 
-async function rawLearnings() {
-  return prisma.learning.findMany({ orderBy: { created_at: "desc" } });
-}
-export const getLearnings = unstable_cache(rawLearnings, ["learnings"], {
-  tags: TAGS.learnings,
-  revalidate: CACHE_TTL,
-});
-
-async function rawPostcards() {
-  return prisma.postcard.findMany({
-    orderBy: { date: "desc" },
-    include: { location: true, media: true, trip: { select: { slug: true } } },
+  const tripViews: Trip[] = trips.map((t) => {
+    const ref = { slug: t.slug, title: t.title };
+    const media = t.media.map((m) => toPhoto(m, ref));
+    const coverRow = t.cover_media ?? t.media.find((m) => m.is_cover) ?? t.media[0] ?? null;
+    return {
+      id: t.id,
+      slug: t.slug,
+      title: t.title,
+      place: toPlace(t.location),
+      country: t.country,
+      region: t.region,
+      start: iso(t.start_date)!,
+      end: iso(t.end_date),
+      precision: t.date_precision,
+      description: t.description,
+      cover: coverRow ? toPhoto(coverRow, ref) : null,
+      moods: t.moods.map((m) => m.mood.name),
+      people: t.people.map((p) => p.person),
+      media,
+      memories: t.memories
+        .filter((m) => m.content)
+        .map((m) => ({ id: m.id, content: m.content as string })),
+    };
   });
-}
-export const getPostcards = unstable_cache(rawPostcards, ["postcards"], {
-  tags: TAGS.postcards,
-  revalidate: CACHE_TTL,
-});
 
-async function rawPeople() {
-  return prisma.person.findMany({
-    orderBy: { created_at: "asc" },
-    include: {
-      trips: {
-        include: { trip: { include: { location: true } } },
-      },
-    },
-  });
+  return {
+    source: "database",
+    trips: tripViews,
+    destinations: destinations.map(
+      (d): Destination => ({
+        id: d.id,
+        place: toPlace(d.location),
+        status: d.status,
+        reason: d.reason,
+        image: d.cover_image,
+      })
+    ),
+    people: people.map((p) => ({
+      id: p.id,
+      name: p.name,
+      slug: p.slug,
+      photo: p.photo_url,
+      notes: p.notes,
+      tripIds: p.trips.map((t) => t.trip_id),
+    })),
+    memories: memories
+      .filter((m) => m.content)
+      .map((m) => ({
+        id: m.id,
+        content: m.content as string,
+        tripSlug: m.trip?.slug ?? null,
+        tripTitle: m.trip?.title ?? null,
+      })),
+    learnings: learnings.map((l) => {
+      const visible = l.trip?.status === "PUBLISHED";
+      return {
+        id: l.id,
+        content: l.content,
+        category: l.category,
+        tripSlug: visible ? l.trip!.slug : null,
+        tripTitle: visible ? l.trip!.title : null,
+      };
+    }),
+    postcards: postcards.map((c) => ({
+      id: c.id,
+      message: c.message,
+      date: iso(c.date)!,
+      place: c.location ? toPlace(c.location) : null,
+      image: c.media?.public_url ?? null,
+      tripSlug: c.trip?.status === "PUBLISHED" ? c.trip.slug : null,
+    })),
+    why: why
+      ? { content: why.content, version: why.version, createdAt: iso(why.created_at)! }
+      : null,
+  };
 }
-export const getPeople = unstable_cache(rawPeople, ["people"], {
-  tags: [...TAGS.people, ...TAGS.trips],
-  revalidate: CACHE_TTL,
-});
 
-async function rawPersonBySlug(slug: string) {
-  return prisma.person.findUnique({
-    where: { slug },
-    include: {
-      trips: { include: { trip: { include: { location: true, cover_media: true } } } },
-    },
-  });
+// ── Views ───────────────────────────────────────────────────────────
+
+export function statsOf(a: ArchiveSnapshot): ArchiveStats {
+  const media = a.trips.flatMap((t) => t.media);
+  const beenPlaces = new Set([
+    ...a.destinations.filter((d) => d.status === "BEEN").map((d) => d.place.id),
+    ...a.trips.map((t) => t.place.id),
+  ]);
+  return {
+    trips: a.trips.length,
+    places: beenPlaces.size,
+    daysAway: a.trips.reduce((sum, t) => sum + daysBetween(t.start, t.end), 0),
+    people: a.people.filter((p) => p.tripIds.length > 0).length,
+    photos: media.filter((m) => m.kind === "photo").length,
+    videos: media.filter((m) => m.kind === "video").length,
+    countries: new Set(a.trips.map((t) => t.country)).size,
+  };
 }
-export const getPersonBySlug = (slug: string) =>
-  unstable_cache(async () => rawPersonBySlug(slug), [`person-${slug}`], {
-    tags: [...TAGS.people, ...TAGS.trips],
-    revalidate: CACHE_TTL,
-  })();
 
-async function rawWhy() {
-  return prisma.whyTravel.findFirst({ where: { is_current: true } });
+export async function getTripBySlug(slug: string) {
+  const a = await getArchive();
+  const index = a.trips.findIndex((t) => t.slug === slug);
+  if (index === -1) return null;
+  // Trips are newest first: the "next" chapter is the older one.
+  return {
+    trip: a.trips[index],
+    newer: a.trips[index - 1] ?? null,
+    older: a.trips[index + 1] ?? null,
+  };
 }
-export const getWhy = unstable_cache(rawWhy, ["why-current"], {
-  tags: TAGS.why,
-  revalidate: CACHE_TTL,
-});
 
+export async function getPersonBySlug(slug: string) {
+  const a = await getArchive();
+  const person = a.people.find((p) => p.slug === slug);
+  if (!person) return null;
+  return { person, trips: a.trips.filter((t) => person.tripIds.includes(t.id)) };
+}
+
+/** Been places as chapters, each with its journeys (oldest first). */
+export function beenChapters(a: ArchiveSnapshot) {
+  const byPlace = new Map<string, Trip[]>();
+  for (const t of a.trips) {
+    const list = byPlace.get(t.place.id) ?? [];
+    list.unshift(t);
+    byPlace.set(t.place.id, list);
+  }
+  const been = a.destinations.filter((d) => d.status === "BEEN");
+  // A published trip whose place never got a destination row still counts.
+  for (const [placeId, trips] of byPlace) {
+    if (!been.some((d) => d.place.id === placeId)) {
+      been.push({ id: `trip-place-${placeId}`, place: trips[0].place, status: "BEEN", reason: null, image: null });
+    }
+  }
+  return been
+    .map((d) => ({ ...d, trips: byPlace.get(d.place.id) ?? [] }))
+    .sort((x, y) => (y.trips.at(-1)?.start ?? "").localeCompare(x.trips.at(-1)?.start ?? ""));
+}
+
+const NEXT_ORDER = ["BOOKED", "PLANNING", "SOMEDAY", "DREAMING"] as const;
+
+export function nextPlaces(a: ArchiveSnapshot) {
+  return a.destinations
+    .filter((d) => d.status !== "BEEN")
+    .sort(
+      (x, y) =>
+        NEXT_ORDER.indexOf(x.status as (typeof NEXT_ORDER)[number]) -
+        NEXT_ORDER.indexOf(y.status as (typeof NEXT_ORDER)[number])
+    );
+}
+
+export function alivePhotos(a: ArchiveSnapshot) {
+  return a.trips.flatMap((t) => t.media.filter((m) => m.isAlive));
+}
+
+/** Pins for the globe: every place, Been or still open. */
+export function atlasPins(a: ArchiveSnapshot) {
+  const chapters = beenChapters(a);
+  const pins = [
+    ...chapters.map((c) => ({
+      id: c.id,
+      name: c.place.name,
+      country: c.place.country,
+      lat: c.place.lat,
+      lng: c.place.lng,
+      status: c.status,
+      reason: c.reason,
+      trips: c.trips.map((t) => ({ slug: t.slug, title: t.title, start: t.start, end: t.end, precision: t.precision })),
+      image: c.image ?? c.trips[0]?.cover?.url ?? null,
+    })),
+    ...nextPlaces(a).map((d) => ({
+      id: d.id,
+      name: d.place.name,
+      country: d.place.country,
+      lat: d.place.lat,
+      lng: d.place.lng,
+      status: d.status,
+      reason: d.reason,
+      trips: [] as { slug: string; title: string; start: string; end: string | null; precision: "EXACT" | "MONTH" }[],
+      image: d.image,
+    })),
+  ];
+  // Places saved without coordinates sit at 0,0 — leave them off the globe.
+  return pins.filter((p) => !(p.lat === 0 && p.lng === 0));
+}
+
+/** The journey line drawn across the globe, oldest trip first. */
+export function journeyRoute(a: ArchiveSnapshot) {
+  return [...a.trips]
+    .reverse()
+    .filter((t) => !(t.place.lat === 0 && t.place.lng === 0))
+    .map((t) => ({ lat: t.place.lat, lng: t.place.lng }));
+}
+
+export type AtlasPin = ReturnType<typeof atlasPins>[number];
+export type BeenChapter = ReturnType<typeof beenChapters>[number];
+
+/** Admin-only: every Why version, newest first. */
 export async function getWhyVersions() {
   return prisma.whyTravel.findMany({ orderBy: { version: "desc" } });
 }
-
-export async function getHome() {
-  try {
-    const [trips, stats, postcards, alive, learning, nextPlaces] = await Promise.all([
-      getPublicTrips(),
-      getArchiveStats(),
-      getPostcards(),
-      getAliveItems(),
-      getLearnings(),
-      getNextPlaces(),
-    ]);
-    const latest = trips[0] ?? null;
-    return { trips, stats, postcards, alive, learning, nextPlaces, latest, why: null };
-  } catch {
-    // The archive must never hard-crash on a transient database blip.
-    // Fall back to a quiet-but-complete "almost nothing here yet" state —
-    // the homepage is the landing page, and it always renders.
-    const empty = {
-      trips: 0,
-      places: 0,
-      daysAway: 0,
-      people: 0,
-      photos: 0,
-      videos: 0,
-    };
-    return {
-      trips: [],
-      stats: empty,
-      postcards: [],
-      alive: { aliveMedia: [], memories: [] },
-      learning: [],
-      nextPlaces: [],
-      latest: null,
-      why: null,
-    };
-  }
-}
-
-export type PublicTrip = Prisma.PromiseReturnType<typeof getPublicTrips>[number];
-export type TripDetail = NonNullable<Prisma.PromiseReturnType<typeof getTripBySlug>>;
-export type BeenChapter = Prisma.PromiseReturnType<typeof getBeenChapters>[number];

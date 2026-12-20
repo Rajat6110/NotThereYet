@@ -1,27 +1,38 @@
-import { revalidateTag } from "next/cache";
+import { revalidatePath } from "next/cache";
+import { invalidateArchive } from "@/lib/queries";
 
-/**
- * Tags used by the public query cache (lib/queries.ts). Any studio mutation
- * calls bumpArchive() so the public site reflects changes immediately while
- * still serving warm, database-free reads between edits.
- */
-export const ARCHIVE_TAGS = [
-  "archive:trips",
-  "archive:destinations",
-  "archive:people",
-  "archive:media",
-  "archive:memories",
-  "archive:postcards",
-  "archive:learnings",
-  "archive:why",
+/** Every public route that renders archive content. */
+const PUBLIC_PATHS = [
+  "/",
+  "/atlas",
+  "/atlas/been",
+  "/atlas/next",
+  "/memories",
+  "/journey",
+  "/alongside",
+  "/postcards",
+  "/why",
 ] as const;
 
+/**
+ * Called by every studio mutation. Drops the in-memory archive snapshot so
+ * the next public request reads fresh rows, and asks Next to re-render the
+ * public routes. (On Cloudflare each isolate keeps its own snapshot; other
+ * isolates pick the change up within a minute.)
+ */
 export function bumpArchive() {
-  for (const tag of ARCHIVE_TAGS) {
+  invalidateArchive();
+  for (const path of PUBLIC_PATHS) {
     try {
-      revalidateTag(tag);
+      revalidatePath(path);
     } catch {
-      // revalidateTag is a no-op outside a request scope (e.g. seed scripts).
+      // Outside a request scope (e.g. seed scripts) this is a no-op.
     }
+  }
+  try {
+    revalidatePath("/trips/[slug]", "page");
+    revalidatePath("/alongside/[slug]", "page");
+  } catch {
+    // same as above
   }
 }

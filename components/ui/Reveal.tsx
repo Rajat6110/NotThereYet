@@ -3,10 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { cx } from "@/lib/cx";
 
-/**
- * The single orchestrated motion of the archive: content unfolds softly
- * as it enters the viewport. Everything else stays still.
- */
+/** A short fade as content first enters the viewport. Used sparingly. */
 export function Reveal({
   children,
   className,
@@ -16,7 +13,7 @@ export function Reveal({
   children: React.ReactNode;
   className?: string;
   delay?: number;
-  as?: "div" | "section" | "figure" | "li" | "span";
+  as?: "div" | "section" | "figure" | "li" | "span" | "article";
 }) {
   const ref = useRef<HTMLElement | null>(null);
   const [visible, setVisible] = useState(false);
@@ -25,15 +22,13 @@ export function Reveal({
     const node = ref.current;
     if (!node) return;
     const io = new IntersectionObserver(
-      (entries) => {
-        for (const e of entries) {
-          if (e.isIntersecting) {
-            setVisible(true);
-            io.disconnect();
-          }
+      ([e]) => {
+        if (e.isIntersecting) {
+          setVisible(true);
+          io.disconnect();
         }
       },
-      { threshold: 0.12, rootMargin: "0px 0px -8% 0px" }
+      { threshold: 0.1, rootMargin: "0px 0px -6% 0px" }
     );
     io.observe(node);
     return () => io.disconnect();

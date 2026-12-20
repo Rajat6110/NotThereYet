@@ -53,6 +53,8 @@ export async function middleware(request: NextRequest) {
   return response;
 }
 
+// Only the studio needs the session refresh. Matching every request (as
+// before) cost a Worker middleware invocation on each public page and asset.
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|avif)$).*)"],
+  matcher: ["/admin/:path*"],
 };

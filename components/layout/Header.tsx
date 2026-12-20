@@ -2,43 +2,70 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { cx } from "@/lib/cx";
 
 const NAV = [
-  { href: "/atlas", label: "ATLAS" },
-  { href: "/memories", label: "MEMORIES" },
-  { href: "/alongside", label: "ALONGSIDE" },
-  { href: "/postcards", label: "POSTCARDS" },
-  { href: "/journey", label: "JOURNEY" },
-  { href: "/somewhere", label: "SOMEWHERE" },
-  { href: "/why", label: "WHY" },
+  { href: "/atlas", label: "Atlas" },
+  { href: "/memories", label: "Memories" },
+  { href: "/journey", label: "Journey" },
+  { href: "/alongside", label: "Alongside" },
+  { href: "/postcards", label: "Postcards" },
+  { href: "/somewhere", label: "Somewhere" },
+  { href: "/why", label: "Why" },
 ] as const;
 
 export function Header() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 24);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  // Close the menu on navigation, and lock the page behind it while open.
+  useEffect(() => setOpen(false), [pathname]);
+  useEffect(() => {
+    document.documentElement.style.overflow = open ? "hidden" : "";
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.documentElement.style.overflow = "";
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
 
   return (
-    <header className="sticky top-0 z-40 border-b border-paper/10 bg-[#0e1410]/80 backdrop-blur-md">
-      <div className="mx-auto flex max-w-page items-center justify-between px-4 py-4 sm:px-6">
+    <header
+      className={cx(
+        "fixed inset-x-0 top-0 z-40 transition-colors duration-500",
+        scrolled || open ? "bg-night/85 backdrop-blur-md" : "bg-transparent"
+      )}
+    >
+      <div className="mx-auto flex max-w-wide items-center justify-between px-5 py-4 sm:px-8">
         <Link
           href="/"
-          className="font-serif text-xl font-semibold tracking-hair text-paper transition-colors duration-300 hover:text-ochre sm:text-2xl"
-          aria-label="NOT THERE YET. — home"
+          className="font-shout text-[1.05rem] uppercase tracking-[0.06em] text-snow transition-colors hover:text-amber"
+          aria-label="Not There Yet — home"
         >
-          NOT THERE YET<span className="text-ochre">.</span>
+          Not there yet<span className="text-amber">.</span>
         </Link>
 
-        <nav className="hidden items-center md:flex" aria-label="Index">
+        <nav className="hidden items-center gap-1 lg:flex" aria-label="Main">
           {NAV.map((item) => (
             <Link
               key={item.href}
               href={item.href}
-              aria-current={pathname.startsWith(item.href) ? "page" : undefined}
+              aria-current={isActive(item.href) ? "page" : undefined}
               className={cx(
-                "draw-line px-2.5 text-meta-sm uppercase tracking-meta transition-colors duration-300 hover:text-ochre",
-                pathname.startsWith(item.href) ? "text-ochre" : "text-paper/70"
+                "relative rounded-full px-3.5 py-1.5 text-[0.9375rem] transition-colors",
+                isActive(item.href) ? "bg-snow/10 text-snow" : "text-snow/70 hover:text-snow"
               )}
             >
               {item.label}
@@ -49,43 +76,57 @@ export function Header() {
         <button
           type="button"
           onClick={() => setOpen((v) => !v)}
-          className="flex h-10 w-10 items-center justify-center text-meta-sm uppercase text-paper/70 hover:text-ochre md:hidden"
+          className="relative flex h-10 w-10 items-center justify-center rounded-full text-snow lg:hidden"
           aria-expanded={open}
-          aria-label={open ? "Close index" : "Open index"}
+          aria-controls="mobile-nav"
+          aria-label={open ? "Close menu" : "Open menu"}
         >
-          {open ? "CLOSE" : "INDEX"}
+          <span
+            className={cx(
+              "absolute h-px w-5 bg-current transition-transform duration-300",
+              open ? "rotate-45" : "-translate-y-1"
+            )}
+          />
+          <span
+            className={cx(
+              "absolute h-px w-5 bg-current transition-transform duration-300",
+              open ? "-rotate-45" : "translate-y-1"
+            )}
+          />
         </button>
       </div>
 
-      {open && (
-        <nav aria-label="Index" className="border-t border-paper/10 bg-[#0e1410]/95 backdrop-blur-md md:hidden">
-          <ul className="mx-auto max-w-page space-y-1 px-4 py-4 sm:px-6">
-            {NAV.map((item) => (
-              <li key={item.href}>
-                <Link
-                  href={item.href}
-                  onClick={() => setOpen(false)}
-                  className={cx(
-                    "block py-2 font-serif text-2xl text-paper/85 transition-colors hover:text-ochre",
-                    pathname.startsWith(item.href) && "text-ochre"
-                  )}
-                >
-                  {item.label}
-                </Link>
-              </li>
-            ))}
-            <li>
+      <nav
+        id="mobile-nav"
+        aria-label="Main"
+        hidden={!open}
+        className="h-[calc(100svh-4.5rem)] overflow-y-auto px-5 pb-10 pt-4 sm:px-8 lg:hidden"
+      >
+        <ul className="space-y-1">
+          {NAV.map((item, i) => (
+            <li key={item.href} className="animate-rise" style={{ animationDelay: `${i * 40}ms` }}>
               <Link
-                href="/about"
-                onClick={() => setOpen(false)}
-                className="block py-2 text-meta uppercase text-paper/60"
+                href={item.href}
+                aria-current={isActive(item.href) ? "page" : undefined}
+                className={cx(
+                  "block py-2 font-serif text-4xl transition-colors",
+                  isActive(item.href) ? "text-amber" : "text-snow hover:text-amber"
+                )}
               >
-                About this archive
+                {item.label}
               </Link>
             </li>
-          </ul>
-        </nav>
-      )}
+          ))}
+        </ul>
+        <div className="mt-10 flex gap-6 text-sm text-mist">
+          <Link href="/about" className="hover:text-snow">
+            About this archive
+          </Link>
+          <Link href="/admin/login" className="hover:text-snow">
+            Studio
+          </Link>
+        </div>
+      </nav>
     </header>
   );
 }

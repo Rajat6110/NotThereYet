@@ -3,293 +3,269 @@
 @tailwind utilities;
 
 :root {
+  --night: #0b1422;
+  --night-deep: #070d17;
+  --night-raised: #111d30;
+  --night-line: #22324a;
+  --snow: #e8edf2;
+  --mist: #8396ab;
+  --amber: #f2a541;
+  --lichen: #7fb7a4;
+  /* studio */
   --paper: #f1eee6;
-  --paper-b: #eae6dc;
-  --paper-c: #e7e2d7;
-  --line: #d9d1c0;
   --ink: #252522;
-  --forest: #17221d;
-  --forest-deep: #101813;
-  --earth: #0e1410;
   --ochre: #b56e3a;
   --ochre-bright: #c07a43;
-  --moss: #66705a;
+  --ochre-deep: #914e27;
+  --ease-out: cubic-bezier(0.2, 0.7, 0.1, 1);
 }
 
 html {
   -webkit-text-size-adjust: 100%;
   scroll-behavior: smooth;
+  background: var(--night);
 }
 
 body {
-  /* The canvas under every photograph is deep earth — no white page anywhere
-     on the public site. Admin surfaces paint their own paper on top. */
-  background-color: var(--earth);
-  color: var(--paper);
+  background-color: var(--night);
+  color: var(--snow);
   font-family: var(--font-sans), system-ui, sans-serif;
-  font-size: 1rem;
-  line-height: 1.75;
+  font-size: 1.0625rem;
+  line-height: 1.65;
   -webkit-font-smoothing: antialiased;
-  text-rendering: optimizeLegibility;
+  font-feature-settings: "kern", "liga";
 }
 
 ::selection {
-  background: rgba(181, 110, 58, 0.28);
-  color: var(--ink);
+  background: rgba(242, 165, 65, 0.35);
+  color: var(--snow);
 }
 
-/* Faint parchment grain so backgrounds are texture, not a flat swatch. */
-.paper-grain {
-  position: relative;
-}
-.paper-grain::before {
-  content: "";
-  pointer-events: none;
-  position: absolute;
-  inset: 0;
-  background-image: radial-gradient(rgba(23, 34, 29, 0.035) 1px, transparent 1px);
-  background-size: 4px 4px;
-  mix-blend-mode: multiply;
-}
-
-/* Accessible, visible focus — never removed. */
 :focus-visible {
-  outline: 2px solid var(--ochre-bright);
+  outline: 2px solid var(--amber);
   outline-offset: 3px;
-  border-radius: 1px;
+  border-radius: 2px;
 }
 
-/* Editorial display type. */
+/* Figures line up in stats, dates and coordinates. */
+.tabular {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* ── Type ───────────────────────────────────────────────────────── */
+
 .display {
   font-family: var(--font-serif), Georgia, serif;
   font-weight: 500;
-  letter-spacing: 0.01em;
-  line-height: 0.98;
+  letter-spacing: -0.01em;
+  line-height: 1.02;
 }
 
+/* Small labels: quiet, sentence case. */
+.label {
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  color: var(--mist);
+  letter-spacing: 0.01em;
+}
+
+/* Kept for the studio, which still uses its tracked-caps labels. */
 .eyebrow {
   font-family: var(--font-sans), system-ui, sans-serif;
   font-size: 0.6875rem;
   letter-spacing: 0.18em;
   text-transform: uppercase;
 }
-/* The atlas pins: Been = a solid, weighty ochre disc.
-   Next = the same geography, still open — just an outlined ring. */
-.atlas-pin {
-  position: relative;
-  width: 20px;
-  height: 20px;
-}
-.leaflet-div-icon,
-.leaflet-marker-icon.atlas-pin {
-  background: transparent;
-  border: none;
-}
-.atlas-pin .core {
-  position: absolute;
-  inset: 3px;
-  border-radius: 9999px;
-  transition: transform 300ms ease;
-}
-.atlas-pin.been .core {
-  background: var(--ochre-bright);
-  box-shadow: 0 0 0 2px rgba(16, 24, 19, 0.85), 0 2px 6px rgba(0, 0, 0, 0.5);
-}
-.atlas-pin.been:hover .core,
-.atlas-pin.been.is-selected .core {
-  transform: scale(1.3);
-  background: var(--ochre);
-}
-.atlas-pin.next .core {
-  inset: 0;
-  border: 1.5px dashed rgba(192, 122, 67, 0.85);
-  box-shadow: 0 0 0 2px rgba(16, 24, 19, 0.85);
-}
-.atlas-pin.next .core::after {
-  content: "";
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 4px;
-  height: 4px;
-  margin: -2px 0 0 -2px;
-  border-radius: 9999px;
-  background: rgba(192, 122, 67, 0.7);
-}
-.atlas-pin.next:hover .core,
-.atlas-pin.next.is-selected .core {
-  border-style: solid;
-  transform: scale(1.2);
-}
-/* slow breathing for NEXT pins — restlessness, not a UI flourish */
-.atlas-pin.next .core {
-  animation: next-breathe 4s ease-in-out infinite;
-}
-@keyframes next-breathe {
-  0%, 100% { opacity: 0.75; }
-  50% { opacity: 1; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .atlas-pin.next .core { animation: none; }
+
+.prose-diary p + p {
+  margin-top: 1.1em;
 }
 
-/* A quiet, hand-set underline used on links inside prose. */
-.link-ink {
-  background-image: linear-gradient(to right, var(--ochre-bright), var(--ochre-bright));
-  background-repeat: no-repeat;
-  background-size: 100% 1px;
-  background-position: 0 94%;
-  padding-bottom: 2px;
+/* Links in running text: an underline that sits low and warms on hover. */
+.text-link {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.22em;
+  text-decoration-color: rgba(232, 237, 242, 0.35);
+  transition: color 200ms ease, text-decoration-color 200ms ease;
 }
-.link-ink:hover {
-  color: var(--ochre-deep);
+.text-link:hover {
+  color: var(--amber);
+  text-decoration-color: var(--amber);
 }
 
-/* Reveal-on-scroll (driven by the <Reveal> client component). */
-.reveal {
+/* Studio background: a flat texture with no blend layer (cheap to paint). */
+.paper-grain {
+  background-image: radial-gradient(rgba(23, 34, 29, 0.05) 1px, transparent 1px);
+  background-size: 4px 4px;
+}
+
+/* ── The hero wordmark: letters rise once, on load. ─────────────── */
+
+.wordmark-letter {
+  display: inline-block;
+  animation: rise 1.1s var(--ease-out) both;
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(0.45em);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* The globe canvas arrives softly once its first frame is ready. */
+.globe-enter {
+  animation: globe-in 1.6s ease both;
+}
+@keyframes globe-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* Placeholder sphere shown before (or instead of) WebGL. */
+.globe-poster {
+  background:
+    radial-gradient(circle at 34% 30%, rgba(131, 150, 171, 0.22), transparent 55%),
+    radial-gradient(circle at 50% 50%, #142338 0%, #0d1828 62%, transparent 63%);
+  border-radius: 9999px;
+  box-shadow: 0 0 120px 10px rgba(90, 140, 200, 0.12);
+}
+
+/* ── Reveal: a short fade as content enters, nothing more. ─────── */
+
+/* Hidden only once JS is known to be running, so content never stays
+   invisible if scripts fail. */
+html.js .reveal {
   opacity: 0;
-  transform: translateY(22px) scale(0.995);
-  transition: opacity 0.85s cubic-bezier(0.22, 0.61, 0.24, 1),
-    transform 0.85s cubic-bezier(0.22, 0.61, 0.24, 1);
-  will-change: opacity, transform;
+  transform: translateY(12px);
+  transition: opacity 0.8s var(--ease-out), transform 0.8s var(--ease-out);
 }
-.reveal.is-visible {
+html.js .reveal.is-visible {
   opacity: 1;
-  transform: translateY(0) scale(1);
+  transform: none;
 }
 
-/* Every navigation lands softly — the page exhales in instead of snapping. */
-@keyframes page-arrive {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+/* ── Postcards turn over in 3D. ──────────────────────────────────── */
+
+.flip {
+  perspective: 1400px;
 }
-main > * {
-  animation: page-arrive 0.7s cubic-bezier(0.22, 0.61, 0.24, 1) both;
+.flip-inner {
+  position: relative;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 0.9s var(--ease-out);
+}
+.flip.is-flipped .flip-inner {
+  transform: rotateY(180deg);
+}
+.flip-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.flip-back {
+  transform: rotateY(180deg);
 }
 
-/* Photo frames breathe when you reach for them — lift + the image leaning
-   slightly into the light. Transform-only, so it stays at 60fps. */
-.frame-hover {
-  transition: transform 0.7s cubic-bezier(0.22, 0.61, 0.24, 1),
-    box-shadow 0.7s cubic-bezier(0.22, 0.61, 0.24, 1);
-  will-change: transform;
-}
-.frame-hover:hover {
-  transform: translateY(-5px);
-  box-shadow: 0 20px 50px -24px rgba(16, 24, 19, 0.55);
-}
-.frame-hover img,
-.frame-hover .frame-zoom-target {
-  transition: transform 1.1s cubic-bezier(0.22, 0.61, 0.24, 1);
-}
-.frame-hover:hover img,
-.frame-hover:hover .frame-zoom-target {
-  transform: scale(1.04);
-}
+/* ── The Somewhere box: a lid that lifts in 3D. ──────────────────── */
 
-/* Underlines that draw themselves in from the left — quiet but alive. */
-.draw-line {
-  background-image: linear-gradient(currentColor, currentColor);
-  background-repeat: no-repeat;
-  background-size: 0% 1px;
-  background-position: 0 96%;
-  padding-bottom: 2px;
-  transition: background-size 0.55s cubic-bezier(0.65, 0, 0.15, 1),
-    color 0.35s ease;
+.box-scene {
+  perspective: 900px;
 }
-.draw-line:hover {
-  background-size: 100% 1px;
+.box-lid {
+  transform-origin: 50% 0%;
+  transition: transform 0.9s var(--ease-out), opacity 0.9s ease;
 }
-
-/* The hero quote breathes in line by line — a door opening, not a slide-in. */
-@keyframes rise-in {
-  from {
-    opacity: 0;
-    transform: translateY(26px);
-    filter: blur(2px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-    filter: blur(0);
-  }
-}
-.quote-line {
+.box-scene.is-open .box-lid {
+  transform: rotateX(118deg) translateY(-8px);
   opacity: 0;
-  animation: rise-in 1s cubic-bezier(0.22, 0.61, 0.24, 1) forwards;
+}
+.box-glow {
+  opacity: 0;
+  transition: opacity 0.8s ease 0.2s;
+}
+.box-scene.is-open .box-glow {
+  opacity: 1;
 }
 
-/* Ken-burns drift for the hero photograph: the frame is never fully still,
-   but it moves at the pace of looking at landscape out of a train window. */
-@keyframes ken-burns {
-  from {
-    transform: scale(1.02) translate3d(-0.6%, 0.4%, 0);
-  }
-  to {
-    transform: scale(1.09) translate3d(0.6%, -0.4%, 0);
-  }
-}
-.ken-burns {
-  animation: ken-burns 38s ease-in-out infinite alternate;
-  will-change: transform;
-}
+/* ── Flat map (Leaflet) — tiles graded into the night palette. ───── */
 
-/* The atlas — Leaflet tiles filtered into the personal forest-green. */
-.atlas-tile {
-  filter: invert(0.92) hue-rotate(175deg) grayscale(0.18) brightness(0.9) contrast(1.05);
-}
 .atlas-tile-dark {
-  filter: invert(0.9) hue-rotate(170deg) grayscale(0.3) brightness(0.55) contrast(1.1);
+  filter: invert(0.92) hue-rotate(185deg) saturate(0.55) brightness(0.62) contrast(1.15);
 }
 .leaflet-container.atlas-map {
-  background: var(--forest-deep);
+  background: var(--night-deep);
   font-family: var(--font-sans), system-ui, sans-serif;
 }
 .leaflet-control-attribution {
-  background: rgba(16, 24, 19, 0.5) !important;
-  color: #8c9b8f !important;
-  font-size: 8px !important;
-  letter-spacing: 0.06em;
+  background: rgba(7, 13, 23, 0.6) !important;
+  color: var(--mist) !important;
+  font-size: 9px !important;
 }
 .leaflet-control-attribution a {
-  color: #aab6a8 !important;
+  color: #aab8c7 !important;
+}
+.leaflet-div-icon {
+  background: transparent;
+  border: none;
+}
+.map-pin {
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  transition: transform 200ms ease;
+}
+.map-pin.been {
+  background: var(--amber);
+  box-shadow: 0 0 0 3px rgba(7, 13, 23, 0.85), 0 0 16px rgba(242, 165, 65, 0.7);
+}
+.map-pin.next {
+  border: 2px solid var(--lichen);
+  box-shadow: 0 0 0 3px rgba(7, 13, 23, 0.85);
+}
+.map-pin.is-selected {
+  transform: scale(1.35);
 }
 
-/* Respect reduced motion unconditionally. */
+/* Horizontal film strip: native scroll, snaps per frame, no scrollbar. */
+.strip {
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.strip::-webkit-scrollbar {
+  display: none;
+}
+.strip > * {
+  scroll-snap-align: start;
+}
+
+/* ── Reduced motion: everything settles immediately. ─────────────── */
+
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
   *,
   *::before,
   *::after {
     animation-duration: 0.001ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
-    scroll-behavior: auto !important;
   }
-  .reveal {
+  html.js .reveal {
     opacity: 1;
-    transform: none;
-  }
-  .quote-line {
-    opacity: 1;
-    animation: none;
-  }
-  .ken-burns {
-    animation: none;
-  }
-  main > * {
-    animation: none;
-  }
-  .frame-hover:hover {
-    transform: none;
-  }
-  .frame-hover:hover img,
-  .frame-hover:hover .frame-zoom-target {
     transform: none;
   }
 }
@@ -297,5 +273,6 @@ main > * {
 @media print {
   body {
     background: #fff;
+    color: #000;
   }
 }

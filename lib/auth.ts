@@ -1,6 +1,5 @@
-import { randomUUID } from "crypto";
-import { createAdmin } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { hasSupabaseConfig } from "@/lib/env";
 
 /**
  * Middleware-grade session helpers. The server component client
@@ -8,6 +7,8 @@ import { createClient } from "@/lib/supabase/server";
  */
 
 export async function getSessionUser() {
+  // Without Supabase keys nobody can be signed in — say so instead of crashing.
+  if (!hasSupabaseConfig()) return null;
   const supabase = await createClient();
   const {
     data: { user },

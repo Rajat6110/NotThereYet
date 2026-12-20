@@ -1,22 +1,22 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
-import "leaflet/dist/leaflet.css";
-import { Header } from "@/components/layout/Header";
-import { Footer } from "@/components/layout/Footer";
-import { SkipLink } from "@/components/layout/SkipLink";
 import { env } from "@/lib/env";
 
 /**
- * Self-hosted fonts (latin subsets in app/fonts). No runtime dependency on
- * Google Fonts — cold compiles and production builds never touch the network
- * for type, so the site can never silently fall back to system fonts again.
+ * Self-hosted type (latin subsets in app/fonts) — builds never reach out to
+ * a font CDN.
+ *  · Newsreader: the diary voice — headings, memories, quotes.
+ *  · Schibsted Grotesk: everything you read to get around.
+ *  · Anton: the wordmark only.
  */
 const serif = localFont({
   src: [
-    { path: "./fonts/cg-500-normal-latin.woff2", weight: "500", style: "normal" },
-    { path: "./fonts/cg-600-normal-latin.woff2", weight: "600", style: "normal" },
-    { path: "./fonts/cg-400-italic-latin.woff2", weight: "400", style: "italic" },
+    { path: "./fonts/nr-400-normal-latin.woff2", weight: "400", style: "normal" },
+    { path: "./fonts/nr-400-italic-latin.woff2", weight: "400", style: "italic" },
+    { path: "./fonts/nr-500-normal-latin.woff2", weight: "500", style: "normal" },
+    { path: "./fonts/nr-500-italic-latin.woff2", weight: "500", style: "italic" },
+    { path: "./fonts/nr-600-normal-latin.woff2", weight: "600", style: "normal" },
   ],
   variable: "--font-serif",
   display: "swap",
@@ -25,20 +25,15 @@ const serif = localFont({
 
 const sans = localFont({
   src: [
-    { path: "./fonts/inter-400-normal-latin.woff2", weight: "400", style: "normal" },
-    { path: "./fonts/inter-500-normal-latin.woff2", weight: "500", style: "normal" },
-    { path: "./fonts/inter-600-normal-latin.woff2", weight: "600", style: "normal" },
+    { path: "./fonts/sg-400-normal-latin.woff2", weight: "400", style: "normal" },
+    { path: "./fonts/sg-500-normal-latin.woff2", weight: "500", style: "normal" },
+    { path: "./fonts/sg-600-normal-latin.woff2", weight: "600", style: "normal" },
   ],
   variable: "--font-sans",
   display: "swap",
   fallback: ["system-ui", "sans-serif"],
 });
 
-/**
- * The shout face — one ultra-bold condensed grotesque, used for exactly one
- * moment sitewide: the homepage hero wordmark. A deliberate exception,
- * never a default.
- */
 const shout = localFont({
   src: [{ path: "./fonts/anton-400-normal-latin.woff2", weight: "400", style: "normal" }],
   variable: "--font-shout",
@@ -49,13 +44,13 @@ const shout = localFont({
 export const metadata: Metadata = {
   metadataBase: new URL(env.siteUrl),
   title: {
-    default: "NOT THERE YET. — a personal travel archive",
-    template: "%s — NOT THERE YET.",
+    default: "Not There Yet — a personal travel archive",
+    template: "%s — Not There Yet",
   },
   description:
     "A personal record of places, people, and everything in between. Not everywhere yet.",
   openGraph: {
-    title: "NOT THERE YET.",
+    title: "Not There Yet",
     description: "A personal record of places, people, and everything in between.",
     type: "website",
   },
@@ -63,20 +58,22 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0e1410",
+  themeColor: "#0B1422",
   width: "device-width",
   initialScale: 1,
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${serif.variable} ${sans.variable} ${shout.variable}`}>
-      <body className="paper-grain">
-        <SkipLink />
-        <Header />
-        <main id="main">{children}</main>
-        <Footer />
-      </body>
+    <html
+      lang="en"
+      className={`${serif.variable} ${sans.variable} ${shout.variable}`}
+      suppressHydrationWarning
+    >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: "document.documentElement.classList.add('js')" }} />
+      </head>
+      <body>{children}</body>
     </html>
   );
 }

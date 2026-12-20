@@ -4,25 +4,15 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { cx } from "@/lib/cx";
-import { fullBleed } from "@/components/media/MediaBackdrop";
+import type { Photo } from "@/lib/archive/types";
 
-export type AliveSlide = {
-  id: string;
-  url: string;
-  caption: string | null;
-  tripTitle?: string | null;
-  tripSlug?: string | null;
-};
-
-const HOLD_MS = 5200;
+const HOLD_MS = 5600;
 
 /**
- * The Alive band — the most photographic surface in the archive. One frame at
- * a time, crossfading, each held long enough to actually be seen. Pauses on
- * hover and when the tab is hidden; under prefers-reduced-motion it becomes
- * a single still — intentional, not broken.
+ * Moments marked alive, one at a time, crossfading. Pauses on hover, on
+ * focus, when the tab is hidden and under reduced motion.
  */
-export function AliveSlideshow({ slides }: { slides: AliveSlide[] }) {
+export function AliveSlideshow({ slides }: { slides: Photo[] }) {
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const [reduced, setReduced] = useState(false);
@@ -30,9 +20,7 @@ export function AliveSlideshow({ slides }: { slides: AliveSlide[] }) {
 
   useEffect(() => {
     setReduced(window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-    const vis = () => {
-      hidden.current = document.hidden;
-    };
+    const vis = () => (hidden.current = document.hidden);
     document.addEventListener("visibilitychange", vis);
     return () => document.removeEventListener("visibilitychange", vis);
   }, []);
@@ -50,66 +38,56 @@ export function AliveSlideshow({ slides }: { slides: AliveSlide[] }) {
 
   return (
     <section
-      className="relative h-[68svh] min-h-[24rem] w-full overflow-hidden bg-forest-deep"
-      aria-label="Marked alive — moments that felt the most"
+      className="relative h-[72svh] min-h-[26rem] overflow-hidden rounded-[1.5rem] bg-night-raised"
+      aria-roledescription="carousel"
+      aria-label="Moments marked alive"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
+      onFocus={() => setPaused(true)}
+      onBlur={() => setPaused(false)}
     >
       {slides.map((s, i) => (
-        <div
-          key={s.id}
-          className={cx(
-            "absolute inset-0 transition-opacity duration-[1600ms] ease-drift",
-            i === index ? "opacity-100" : "opacity-0"
-          )}
-          aria-hidden={i !== index}
-        >
-          <Image
-            src={fullBleed(s.url)}
-            alt={s.caption ?? "A moment marked alive"}
-            fill
-            priority={i === 0}
-            quality={85}
-            sizes="100vw"
-            className={cx("object-cover", !reduced && "ken-burns")}
-          />
-        </div>
+        // Only the current and next frames are mounted: nothing downloads early.
+        (i === index || i === (index + 1) % slides.length) && (
+          <div
+            key={s.id}
+            className={cx("absolute inset-0 transition-opacity duration-[1500ms]", i === index ? "opacity-100" : "opacity-0")}
+            aria-hidden={i !== index}
+          >
+            <Image
+              src={s.url}
+              alt={s.alt ?? "A moment marked alive"}
+              fill
+              sizes="(min-width: 88rem) 84rem, 100vw"
+              priority={i === 0}
+              className="object-cover"
+            />
+          </div>
+        )
       ))}
-
-      {/* scrim sized to exactly where text sits — never over the whole frame */}
-      <div
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-48 bg-gradient-to-t from-forest-deep/95 via-forest-deep/55 to-transparent"
-        aria-hidden
-      />
-
-      <figcaption className="absolute inset-x-0 bottom-0 mx-auto flex max-w-page flex-col gap-3 px-4 pb-8 sm:flex-row sm:items-end sm:justify-between sm:px-6">
-        <p className="max-w-xl font-serif text-xl italic leading-snug text-paper drop-shadow-md sm:text-2xl">
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-56 bg-gradient-to-t from-night-deep/95 to-transparent" aria-hidden />
+      <div className="absolute inset-x-0 bottom-0 flex flex-col gap-3 p-6 sm:flex-row sm:items-end sm:justify-between sm:p-8">
+        <p key={current.id} className="max-w-xl animate-rise font-serif text-2xl italic leading-snug text-snow sm:text-3xl">
           {current.caption ?? "Alive."}
         </p>
         {current.tripSlug && (
-          <Link
-            href={`/trips/${current.tripSlug}`}
-            className="shrink-0 text-meta-sm uppercase tracking-meta text-paper/70 transition-colors hover:text-ochre-bright"
-          >
-            FROM {current.tripTitle} →
+          <Link href={`/trips/${current.tripSlug}`} className="text-link shrink-0 text-snow/85">
+            From {current.tripTitle}
           </Link>
         )}
-      </figcaption>
-
-      {/* frame indicator — one small pin per slide */}
+      </div>
       {slides.length > 1 && (
-        <div className="absolute right-4 top-4 flex gap-1.5 sm:right-6" role="tablist" aria-label="Slides">
+        <div className="absolute right-5 top-5 flex gap-1.5">
           {slides.map((s, i) => (
             <button
               key={s.id}
               type="button"
-              role="tab"
-              aria-selected={i === index}
-              aria-label={`Frame ${i + 1}`}
+              aria-label={`Show moment ${i + 1} of ${slides.length}`}
+              aria-current={i === index}
               onClick={() => setIndex(i)}
               className={cx(
                 "h-1.5 rounded-full transition-all duration-500",
-                i === index ? "w-6 bg-ochre-bright" : "w-1.5 bg-paper/40 hover:bg-paper/70"
+                i === index ? "w-7 bg-amber" : "w-1.5 bg-snow/40 hover:bg-snow/80"
               )}
             />
           ))}
